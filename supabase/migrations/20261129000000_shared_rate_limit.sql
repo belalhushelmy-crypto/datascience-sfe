@@ -15,7 +15,7 @@ set search_path = ''
 as $consume_rate_limit$
 declare
   v_now timestamptz := now();
-  v_window interval := make_interval(msecs => p_window_ms::double precision);
+  v_window interval := make_interval(secs => p_window_ms / 1000.0);
   v_row public.rate_limits%rowtype;
 begin
   -- Find or create the counter, tolerating a concurrent insert.
