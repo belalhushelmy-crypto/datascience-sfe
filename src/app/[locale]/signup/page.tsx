@@ -11,7 +11,7 @@ export default async function SignupPage({ params }: { params: Promise<{ locale:
   const t = await getTranslations({ locale, namespace: "auth" });
 
   return (
-    <AuthShell locale={locale} title={t("signUpTitle")} subtitle={t("signUpSubtitle")}>
+    <AuthShell locale={locale} title={t("signUpTitle")} subtitle={t("signUpSubtitle")} footer="">
       <SignupForm locale={locale} />
     </AuthShell>
   );

@@ -1,92 +1,90 @@
 # Data Science SFE
 
 A bilingual (English / Arabic, full RTL) class hub for Python fundamentals sessions:
-attendance, assignments, AI feedback, points, badges and a privacy-safe leaderboard.
+sessions and rotating check-in codes, attendance, assignments, AI grading, points,
+badges, privacy-safe leaderboard, announcements, analytics, CSV exports, session
+materials, student notebooks and HR views.
 
-Built with **Next.js (App Router) + TypeScript + Tailwind CSS + Supabase**.
+Built with **Next.js 15 (App Router) + TypeScript (strict) + Tailwind CSS v4 +
+Supabase**.
 
-> **Status: feature-complete (Phases 1–7).** The teaching toolkit — announcements with
-> pinned posts, CSV exports, a similarity review queue and an analytics page — is in,
-> and the final polish pass covers accessibility, seed data for the analytics views and
-> the launch checklist below.
+> **Status: feature-complete and deployed.** `HANDOFF.md` is the canonical handoff:
+> verified build/deploy state, credentials locations, push/deploy commands,
+> decisions that must not be undone, open items and the post-deploy smoke test.
+> Keep this README aligned with it.
 
 ---
 
-## 1. What is included (Phases 1–7)
+## 1. What is included
 
-- Next.js 15 App Router project, TypeScript strict mode, Tailwind CSS v4, dark mode.
+- Next.js 15 App Router, TypeScript strict mode, Tailwind CSS v4, light/dark theme
+  (Egypt navy `#0B3C6F` + bronze `#B58A5B`; no purple), `framer-motion` animations.
 - Bilingual UI (`next-intl`) with Arabic RTL, navbar language switcher and a
-  remembered locale (`NEXT_LOCALE` cookie).
+  remembered locale (`NEXT_LOCALE` cookie); every key exists in both locales,
+  enforced by `npm run check:i18n`.
 - Supabase clients for browser, server (RLS-scoped) and admin (service role, server only).
-- **Complete SQL schema for the whole product** (all tables, enums, functions, views,
-  storage bucket, triggers, indexes, points configuration and badges).
-- **RLS on every table**, explicit column grants, storage folder policies, and a
-  leaderboard view that exposes only `rank`, `display_name`, `points`, `weekly_points`, `weekly_rank`.
-- Username + password login (`<username>@cshub.local` internally).
-- Teacher account management:
-  - create a student (with generated student code like `CS-0001`)
-  - bulk CSV import (up to 200 rows, per-row results, generated passwords)
-  - reset a student password
-- Student dashboard (attendance rate, average score, badges, deadlines, announcements),
-  profile page (display name + leaderboard opt-out), admin overview and students table.
-- **Sessions & attendance (Phase 2):**
-  - create, edit and delete sessions with attendance counts
-  - rotating 6-character check-in codes with a configurable expiry window
-  - QR code + copyable link that opens the check-in page with the code prefilled
-  - student self check-in with per-student rate limiting and a live "attendance is open" banner
-  - manual attendance (present / late / absent / not marked) for the whole class
-  - student attendance history and teacher class metrics (attendance %, average score, last attended)
-- **Assignments & AI grading (Phase 3):**
-  - teacher assignment CRUD with task, rubric, expected output, max score, deadline and resubmit policy
-  - student assignment list + detail page; upload `.py` files (100 KB, UTF-8) with resubmit rules
-  - automatic grading on upload through an OpenAI-compatible API (Kilo AI Gateway by default:
-    `AI_API_KEY`, `AI_BASE_URL`, `AI_MODEL`), with bilingual feedback and an issue list
-  - fallback chain over free models, strict zod re-validation, and a persisted error reason
-  - durable `grading_jobs` queue; teacher can grade queued attempts, and `/api/cron/grading`
-    runs the same idempotent worker on a schedule
-  - review page with syntax-neutral code view, English/Arabic AI feedback, issues, signed download link
-  - teacher final score, status (`graded` / `flagged`), regrade, and a `graded_by` audit trail
-  - per-student upload rate limit (5 per 10 minutes) and a deterministic mock grader for development
-- **Points engine, leaderboard & badges (Phase 4):**
-  - student **Progress** page: all-time and weekly points, rank and gap to the next rank,
-    current/best attendance streak, an eight-week points chart, a per-component breakdown
-    (assignments, attendance, on-time bonus, streak bonus) and a badge grid
-  - **Leaderboard** for students and teachers with weekly/all-time tabs, medal ranks,
-    `is_me` highlighting, a personal standing card and privacy-safe rows (name + points only)
-  - weekly rollover via `weekly_reset_at`; all-time totals stay intact
-  - automatic badges through database triggers on submissions and attendance
-    (`first_submission`, `first_to_submit`, `attendance_streak_5`, `perfect_score`, `comeback`)
-  - teacher **Points** console: editable weights/bonuses, leaderboard visibility toggle,
-    start-a-new-week action, badge recalculation and a per-student component table
-  - opt-out and “leaderboard hidden” states are respected everywhere (no rank leakage)
-- **Teaching toolkit (Phase 5):**
-  - **Announcements** CRUD at `/admin/announcements` with an optional pin; pinned posts
-    sort first on the student dashboard
-  - **CSV exports** for the student roster, one session's attendance and one assignment's
-    grades — generated in admin-checked server actions, downloaded as a Blob, with a
-    UTF-8 BOM and CRLF so Excel opens Arabic names correctly
-  - **Similarity check** per assignment: normalizes Python source (`#` comments, strings and
-    docstrings dropped), compares 5-token shingles with Jaccard, stores pairs at
-    or above a configurable threshold (30–100, default 70), and lets the teacher mark a
-    pair reviewed or flag both attempts
-  - reviewed pairs survive recomputation; unreviewed results are replaced on the next run
-  - flagging a pair sets both attempts to `flagged`, so they leave points and class averages
-  - **Analytics** at `/admin/analytics`: student/session/assignment/attempt totals,
-    attendance and average score, eight weekly attendance bars, six grade buckets and a
-    ranked at-risk table
-  - admin navigation trimmed to seven items; **Profile** now lives only in the user menu
-- **Final polish (Phase 6):**
-  - accessibility pass: skip-to-content link, visible focus rings on every button,
-    `scope="col"` on all 39 table headers, accessible names for the account menu and
-    logo link (`aria-current`, `role="alert|status"`, `aria-label`s and `aria-hidden`
-    icons were already in place)
-  - seed enrichment: two extra past labs so the analytics weekly chart shows six weeks
-    of data, and the welcome announcement is pinned (existing seeds get pinned backfilled)
-  - launch checklist for going live (section 7)
-- Middleware route protection (`/login`, role-gated `/admin/**`), security headers,
-  server-side validation with zod, login rate limiting, loading/empty/error states.
-- Seed script with a teacher, six students, sessions, attendance, assignments,
-  three graded sample submissions and announcements.
+- **Full SQL schema for the whole product** — 53 migrations in `supabase/migrations/`,
+  through `20261128000025`. All tables have RLS, explicit column grants, storage
+  folder policies, and a leaderboard view that exposes only `rank`, `display_name`,
+  `points`, `weekly_points`, `weekly_rank`.
+- **Auth and roles:**
+  - username/password login (a username is resolved to an email through
+    `get_email_by_username()`; legacy accounts still use `<username>@cshub.local`);
+  - **student self-signup** with email + password, then a 6–8 digit email OTP
+    verification step (`/signup` → `/verify-email`), with resend (`/api/auth/resend-otp`);
+  - Cloudflare Turnstile on auth forms (skipped in development when unconfigured,
+    fails closed in production);
+  - middleware enforces the verification gate, route/role protection and writes
+    refreshed Supabase cookies back to the response, so sessions do not die after ~1h;
+  - roles from `profiles.role`: `student`, `teacher`, `admin`, `hr`. Staff =
+    `teacher` + `admin`; role-aware home (`/dashboard`, `/admin`, `/hr`).
+- **Teacher account management:** create a student (auto student code like `CS-0001`),
+  bulk CSV import (up to 200 rows, per-row results, generated passwords), reset a
+  student password, username changes with a cooldown.
+- **Sessions & attendance:**
+  - create/edit/delete sessions with attendance counts; session detail puts
+    **materials left, attendance right and the check-in panel below**;
+  - rotating 6-character check-in codes with a configurable expiry window, QR code
+    and copyable link; students self check in at `/check-in` while staff can also
+    mark attendance manually (present / late / absent / not marked);
+  - `mark_attendance()` is student-only; attendance history and class metrics
+    (attendance %, average score, last attended), `cairoToday()`-based "today".
+- **Assignments & AI grading:**
+  - teacher assignment CRUD with task, rubric, expected output, max score, deadline,
+    resubmit policy and **configurable allowed file formats** (file / text / both,
+    allowed extensions); plain-text submissions keep `file_path = NULL`, only file
+    uploads get short-lived signed URLs; admin submission lists show up to 500 rows;
+  - automatic grading through an OpenAI-compatible API (Kilo AI Gateway by default),
+    with a model catalog and three modes (`auto_free`, `manual_free`, `manual_paid`;
+    paid models are admin-only), bilingual feedback and an issue list;
+  - strict zod re-validation of the provider JSON, score clamped to `0..max_score`,
+    fallback chain over free models and a persisted error reason;
+  - durable `grading_jobs` queue (`/admin/grading/queue`), staff-only manual/regrade
+    actions and `/api/cron/grading` (Bearer `CRON_SECRET`, daily 03:00 via `vercel.json`);
+  - teacher feedback approval, final score, status (`graded` / `flagged`), audit trail
+    (`graded_by`), and manual points entry; images/PDFs stay `pending` for manual review.
+- **Points engine, leaderboard & badges:** Progress page (all-time and weekly points,
+  rank and gap, attendance streaks, eight-week chart, component breakdown, badge grid),
+  weekly/all-time Leaderboard with medals and `is_me` highlighting, opt-out respected
+  everywhere, weekly rollover, trigger-awarded badges (`first_submission`,
+  `first_to_submit`, `attendance_streak_5`, `perfect_score`, `comeback`), and a teacher
+  Points console (editable weights/bonuses, visibility toggle, new week, badge recalc).
+- **Teaching toolkit:** announcements CRUD with pinned posts; CSV exports for the
+  roster, session attendance and assignment grades (UTF-8 BOM + CRLF); similarity check
+  (5-token shingles + Jaccard, configurable threshold, reviewed pairs survive
+  recomputation, "flag both" excludes attempts from points/averages); `/admin/analytics`
+  with totals, eight weekly attendance bars, six grade buckets and an at-risk table.
+- **Session materials:** staff upload files into a private `session-materials` bucket
+  (50 MB, `<session_id>/<file>`); students can read them from the session detail page.
+- **Notebooks:** `.ipynb` submissions can be published to the public GitHub repo by an
+  explicit staff action with a consent warning, producing a Colab link. Publishing is
+  **never automatic**. See the privacy open item in `HANDOFF.md` §8.
+- **HR area** at `/hr`: overview, announcements, student lookup, attendance and warnings,
+  with a configurable absence threshold and least-privilege RPC grants.
+- Middleware route protection, security headers, server-side zod validation, auth/signup
+  rate limiting, loading/empty/error states, skip link and accessible tables.
+- Seed script with a teacher, six students, sessions, attendance, assignments, graded
+  sample submissions and announcements.
 
 ---
 
@@ -97,87 +95,101 @@ Built with **Next.js (App Router) + TypeScript + Tailwind CSS + Supabase**.
    - Project URL → `NEXT_PUBLIC_SUPABASE_URL`
    - `anon` public key → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    - `service_role` key → `SUPABASE_SERVICE_ROLE_KEY` (server only — never expose it)
-3. Open **SQL Editor** and run, in order:
-   1. `supabase/migrations/20260101000000_init.sql`
-   2. `supabase/migrations/20260101000100_reference_data.sql`
-   3. `supabase/migrations/20260201000000_phase2.sql`
-   4. `supabase/migrations/20260301000000_phase3.sql`
-   5. `supabase/migrations/20260401000000_phase4.sql`
-   6. `supabase/migrations/20260501000000_phase5.sql`
-
-   With the Supabase CLI you can instead run `supabase db push` (link the project first).
-4. In **Storage**, confirm a private bucket named `submissions` exists with a
-   100 KB file size limit (the migration creates it).
-5. In **Authentication → Providers → Email**, turn **off** “Allow new users to sign up”.
-   Accounts are created by the teacher through the service role only.
+3. Apply **all** migrations in `supabase/migrations/` in filename order (53 files,
+   latest `20261128000025_mark_attendance_students_only.sql`). Prefer
+   `supabase db push` after linking the project, or run the files in the SQL Editor.
+   Every migration ends with `notify pgrst, 'reload schema';` so PostgREST picks up
+   schema changes immediately.
+4. In **Storage**, confirm two private buckets exist:
+   - `submissions` — up to 10 MB per file (text, `.py` / `.ipynb`, images/PDFs);
+   - `session-materials` — up to 50 MB per file, any MIME type, paths `<session_id>/<file>`.
+5. In **Authentication → Providers → Email**, leave **"Allow new users to sign up" on**
+   so students can self-register, and keep email confirmation/OTP enabled (codes are
+   6–8 digits). Staff accounts (`teacher` / `admin` / `hr`) are created by staff through
+   the service role, not by public signup (new signups get role `student`).
 6. In **Authentication → URL Configuration**, set:
-   - Site URL: your production URL (e.g. `https://cs-sessions-hub.vercel.app`)
-   - Redirect URLs: `http://localhost:3000/**`, your Vercel preview URLs, and production.
+   - Site URL: your production URL (e.g. `https://datascience-sfe.vercel.app`)
+   - Redirect URLs: `http://localhost:3000/**`, Vercel preview URLs, production URLs,
+     and the `/verify-email` path (used by signup and OTP resend).
+7. For production, configure Cloudflare Turnstile keys (auth forms fail closed without
+   them in production).
+8. Configure Supabase Auth → SMTP so OTP emails actually send. The deployed project
+   uses Mailjet with a verified sender address; if the SMTP credentials are invalid
+   or the provider account is not activated, Supabase returns *"Error sending
+   confirmation email"* and the app shows the generic *"try again"* signup error.
+   The sender address must be verified with the provider and able to reach students.
 
 ### Seed data
 
 ```bash
 cp .env.example .env.local     # fill in your project URL + service role key
-npm install
+npm ci
 npm run seed
 ```
 
-The seed is idempotent. Default credentials (change them!):
+The seed is idempotent (rows are matched by username/title). Legacy password accounts:
 
 | Role    | Username                     | Password        |
 | ------- | ---------------------------- | --------------- |
 | Teacher | `admin`                      | `ChangeMe123!`  |
 | Student | `sara`, `omar`, `layla`, …   | `Student123!`   |
 
-Today’s demo invitation code is `DS101` (valid for 45 minutes after seeding).
-The first seeded assignment also gets three graded example submissions (stored in
-the private `submissions` bucket) so the review screens have data immediately.
-Override passwords with `SEED_ADMIN_PASSWORD` / `SEED_STUDENT_PASSWORD`.
+Today's seeded session has attendance code `DS101` (valid for 45 minutes after
+seeding); the first seeded assignment also gets three graded example submissions.
+Override passwords with `SEED_ADMIN_PASSWORD` / `SEED_STUDENT_PASSWORD`. Seeding a
+non-local project requires `SEED_ALLOW_PROD=1` **and** `SEED_ADMIN_PASSWORD`.
 
 ---
 
 ## 3. Run locally
 
 ```bash
-npm install
+npm ci                         # clean install; use npm ci, not npm install
 cp .env.example .env.local
 # fill in NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY,
-# SUPABASE_SERVICE_ROLE_KEY, and (for automatic grading) AI_API_KEY + AI_BASE_URL
+# SUPABASE_SERVICE_ROLE_KEY, NEXT_PUBLIC_SITE_URL and (for grading) AI_API_KEY
 npm run dev
 ```
 
 Open <http://localhost:3000> → redirected to `/en` (or `/ar` if that locale was chosen).
+Grading needs either an `AI_API_KEY` or `AI_MOCK=1` in development; without either,
+grade manually from the review page.
 
 Useful commands:
 
 ```bash
 npm run typecheck   # tsc --noEmit
+npm run check:i18n  # EN/AR key parity + usage check
+npm test            # vitest unit tests
+npm run lint        # typecheck + check:i18n
 npm run build       # production build
 npm run start       # run the production build
 npm run seed        # demo data (requires .env.local)
 ```
 
+> After adding or deleting a route, run `rm -rf .next/types` before `typecheck`
+> (stale generated types otherwise fail).
+
 ### Test the auth flow
 
-1. Sign in as `admin` / `ChangeMe123!`.
-2. Go to **Students → Add a student**, create one. Copy the username, student code
-   and the one-time password.
-3. Sign out, sign in as the new student — the dashboard shows their own code,
-   zeroed stats and the seeded announcements.
-4. As the teacher, use **Reset password** on that student, then sign in with the
-   new password.
-5. Try `/en/admin` as the student → redirected to `/en/dashboard`.
-6. Switch to العربية in the navbar → URL becomes `/ar/...`, layout flips to RTL,
+1. Sign in as `admin` / `ChangeMe123!` → `/admin`. Sign in as a student → `/dashboard`,
+   and as an `hr` user → `/hr`.
+2. Sign up at `/signup` with a new email + password, then enter the emailed OTP at
+   `/verify-email`; resend works via `/api/auth/resend-otp`.
+3. As the teacher, use **Students → Add a student** or **Reset password**; the new
+   student can log in with that username/password.
+4. Try `/en/admin` as a student → redirected to `/en/dashboard`.
+5. Switch to العربية in the navbar → URL becomes `/ar/...`, layout flips to RTL,
    and the choice survives a reload.
 
 ### Test the attendance flow
 
-1. Sign in as the teacher and open **Sessions**.
-2. Create a session (today's date), open it, and click **Generate code** (15 min is
-   the default). The code, live countdown, copyable check-in link and QR appear.
-3. Open `/en/check-in` as a student (the dashboard shows an "Attendance is open"
-   banner while the code is live). Enter the code, or scan the QR with a phone
-   already signed in as that student.
+1. Sign in as staff and open **Sessions**. Create a session (today's date), open it:
+   materials are on the left, attendance on the right, the code panel below.
+2. Click **Generate code** (15 min is the default). The code, live countdown,
+   copyable check-in link and QR appear; rotating a new code invalidates the old one.
+3. As a student, open `/en/check-in` (the dashboard shows an "Attendance is open"
+   banner while the code is live). Enter the code or scan the QR while signed in.
 4. The student's **Attendance** page shows the session as present. Re-entering the
    same code is harmless; an expired/wrong code shows a clear error.
 5. Back on the session page, change a student to **Late** or **Absent** and save —
@@ -185,88 +197,84 @@ npm run seed        # demo data (requires .env.local)
 6. Try `admin_session_overview()` or `admin_student_metrics()` from a student
    session (SQL/RPC) → `forbidden`.
 
-### Test the assignment and grading flow
+### Test assignments, grading and notebooks
 
-1. Sign in as the teacher and open **Assignments**, then create one with a task,
-   rubric and optional deadline (deadline input is UTC; the label says so).
-2. Sign in as a student, open the assignment and upload a small Python sample, e.g.
-   `def add(a, b):` / `    return a + b` / `print(add(1, 2))` (with a `# comment`).
-3. With `AI_API_KEY` and `AI_BASE_URL` set, the attempt is graded through the grading queue.
-   Without a key, set `AI_MOCK=1` in development for a deterministic structural grade.
-4. Back as the teacher, open the assignment → **Submissions** → **Review**.
-   Check the AI feedback, then set a final score and save; the student sees the
-   new score immediately.
-5. Set the status to **Flagged** to exclude an attempt from points/averages until
-   it is reviewed again. **Regrade with AI** never overwrites a teacher score.
-6. Upload more than 5 files in 10 minutes as one student → clear rate-limit message.
+1. As staff, open **Assignments**, create one with a task, rubric, allowed formats
+   and optional deadline (UTC input). Open `/admin/grading` to change the grading
+   mode/model catalog; paid models are admin-only.
+2. As a student, upload a small Python sample (e.g. `def add(a, b): return a + b`)
+   or a `.ipynb`; text submissions have no file path, images/PDFs stay `pending`
+   for manual review.
+3. With `AI_API_KEY` set the attempt is graded through `grading_jobs`; with `AI_MOCK=1`
+   you get a deterministic structural grade. `/admin/grading/queue` and
+   `/api/cron/grading` run the same idempotent worker.
+4. As staff, open **Submissions → Review**: check AI feedback, approve or edit it,
+   set a final score and save; optionally award manual points. The student sees the
+   new score immediately. **Regrade with AI** never overwrites a teacher score.
+5. Set status to **Flagged** to exclude an attempt from points/averages.
+6. For a `.ipynb`, the **Publish notebook** button appears only after review and
+   warns that the target GitHub repo is public. Publishing is explicit.
+7. Upload more than 5 files in 10 minutes as one student → clear rate-limit message.
 
 Grading behavior worth knowing:
 
-- Only the server writes grading columns (service role, after an admin check).
+- Only staff writes grading columns (service role, after an explicit role check).
   Students can insert their own attempt but cannot set any score.
-- Automatic attempts stop after 3 tries; the teacher can always **Regrade**.
-- A submission flagged by the teacher is never silently un-flagged by a regrade.
-- The OpenAI-compatible provider returns JSON that is validated again with zod
-  before saving; the API key never leaves the server.
+- Automatic attempts stop after `max_attempts` (default 3); staff can always regrade.
+- The OpenAI-compatible provider's JSON is re-validated with zod before saving; the
+  API key never leaves the server. Queue claims use `grading_attempts` +
+  `grading_locked_at`, with stale locks (2 min) reclaimed.
 
 ### Test points, badges and the leaderboard
 
-1. Apply `20260401000000_phase4.sql`. It backfills badges for existing submissions
-   and attendance, so the demo students already have some.
-2. As a student, open **Progress**. You should see total points, this week's points,
-   rank (or “rank is hidden”), the eight-week chart, the component breakdown and badges.
-3. As a teacher, grade a submission (or run **Recalculate** on the Points page) and
-   reload the student page. Homework, on-time and streak components update immediately;
+1. As a student, open **Progress**: total points, this week's points, rank (or
+   "rank is hidden"), eight-week chart, component breakdown and badges.
+2. As staff, grade a submission or run **Recalculate** on the Points page and reload
+   the student page. Homework, on-time and streak components update immediately;
    `first_submission`, `first_to_submit` and `perfect_score` are awarded by triggers.
-4. Open **Leaderboard** as both roles. Check the weekly/all-time tabs, medals, the
-   “You” highlight and the standing card. Teacher rows are never marked as “You”.
-5. As a student, open **Profile** → *Hide me from the leaderboard*. The student
-   disappears from the board, their rank shows “—“ and no points change.
-6. As the teacher, open **Points** and change `attendance_points`; the student's
-   breakdown and totals follow. Toggle *Show the leaderboard to students* off and
-   confirm both roles see the hidden state instead of a partial board.
-7. Use **Start a new week** and confirm weekly points reset to zero while all-time
-   totals stay the same. **Recalculate badges** is idempotent — it returns `0` new badges.
+3. Open **Leaderboard** as both roles: weekly/all-time tabs, medals, the "You"
+   highlight and standing card. Staff rows are never marked as "You".
+4. As a student, open **Profile → Hide me from the leaderboard**: the student
+   disappears, their rank shows "—" and no points change.
+5. As staff, open **Points** and change `attendance_points`; toggle
+   *Show the leaderboard to students* off and confirm both roles see the hidden state.
+6. Use **Start a new week**: weekly points reset, all-time totals stay the same.
+   **Recalculate badges** is idempotent (returns `0` new badges).
 
 Notes:
 
 - `leaderboard_page()` returns only `rank`, `display_name`, `points` and `is_me`;
-  student ids and student codes are never exposed.
-- `my_breakdown()` returns `null` ranks while the board is hidden or the student opted out,
-  so the UI cannot leak relative standing.
+  student ids and codes are never exposed. `my_breakdown()` returns `null` ranks
+  while the board is hidden or the student opted out.
+- `student_points()` is revoked from `authenticated`; `admin_points_overview()` is
+  rebuilt on it and re-checks `is_admin()`.
 
-### Test announcements, exports, similarity and analytics
+### Test announcements, exports, similarity, analytics, materials and HR
 
-1. Apply `20260501000000_phase5.sql`. It adds the `pinned` flag, the
-   `similarity_checked_at` timestamp and the two read-only RPCs.
-2. As the teacher, open **Announcements**, publish one post and check *Pin*. Sign in as a
-   student: the pinned post is first on the dashboard, with a “Pinned” label. Edit the
-   announcement, then delete it and confirm it disappears from both views.
-3. On **Students**, click **Export CSV**. Open the file in Excel — Arabic names must be
-   readable (UTF-8 BOM) and the columns must match the table. Repeat from a session page
-   (**Export attendance**) and an assignment page (**Export grades (CSV)**).
-4. Open an assignment with at least two students' submissions and run the similarity check
-   at the default 70%. Identical or lightly edited files should appear; unrelated programs
-   should not. Mark a pair **Reviewed** and confirm it stays after re-running the check,
-   while unreviewed results are replaced.
-5. Click **Flag both** on a pair. Both attempts become `flagged`, disappear from that
-   student's points/average, and the analytics “Flagged” and “Unreviewed pairs” counts move.
-6. Open **Analytics**. Compare the totals with the students/points tables, confirm eight
-   weekly attendance bars, six grade buckets and that a student with low attendance appears
-   under *Students to check in with*. Sign in as a student and open `/en/admin/analytics`
-   directly — you must be redirected to the dashboard, not see the page.
-7. Switch to Arabic (`/ar`) and re-check the analytics/announcements pages: layout mirrors,
-   numbers localize, and no English strings remain.
+1. As staff, publish an announcement and check *Pin*: the student sees it first on
+   the dashboard. Edit it, then delete it and confirm both views update.
+2. On **Students**, click **Export CSV**; repeat from a session page (**Export
+   attendance**) and an assignment page (**Export grades (CSV)**). Arabic names
+   must be readable in Excel (UTF-8 BOM) and columns must match the table.
+3. Open an assignment with at least two students' submissions and run the similarity
+   check at the default 70%. Mark a pair **Reviewed** and confirm it survives a
+   re-run; **Flag both** sets both attempts to `flagged` and moves the analytics counts.
+4. Open **Analytics**: totals, eight weekly attendance bars, six grade buckets and
+   the at-risk table. As a student, `/en/admin/analytics` must redirect to the dashboard.
+5. On a session detail page, as staff upload a material (up to 50 MB) and confirm
+   students can open it; try a path outside the session folder — it is rejected.
+6. As an `hr` user, open `/hr`: overview, announcements, student lookup, attendance
+   and warnings; adjust the absence threshold and create a warning for a student only.
+7. Switch to Arabic (`/ar`) and re-check these pages: layout mirrors, numbers
+   localize, and no English strings remain.
 
 Notes:
 
-- Exports run in `"use server"` actions guarded by `is_admin()`; they are not public routes,
-  so no query-string token or signed URL is involved.
-- Similarity is a *review aid*: it compares each student's latest attempt only, ignores
-  comments/whitespace, and requires at least 40 tokens per file. Flagging is the teacher's
-  decision, done after looking at the pair.
-- `admin_analytics()` and `admin_similarity_pairs()` re-check `is_admin()` inside the
-  database, so calling them from a student session raises `forbidden`.
+- Exports are server actions guarded by `is_admin()`, not public routes.
+- Similarity compares each student's latest attempt, ignores comments/whitespace
+  and needs at least 40 tokens per file; flagging is a teacher decision.
+- `admin_analytics()` and `admin_similarity_pairs()` re-check `is_admin()` inside
+  the database, so calling them from a student session raises `forbidden`.
 
 ---
 
@@ -279,7 +287,7 @@ Notes:
 | `SUPABASE_SERVICE_ROLE_KEY`     | **server only**        | Admin user creation/reset; bypasses RLS              |
 | `AI_API_KEY`                    | **server only**        | OpenAI-compatible grading key; empty = grade manually |
 | `AI_BASE_URL`                   | **server only**        | OpenAI-compatible base URL, default `https://ai-gateway.kilo.ai/api/v1` |
-| `AI_MODEL`                      | **server only**        | Model id, defaults to `kilo-auto/free`               |
+| `AI_MODEL`                      | **server only**        | Default model id, `kilo-auto/free`                   |
 | `AI_MOCK`                       | development only       | `1` = deterministic fake grader when no key is set   |
 | `CRON_SECRET`                   | **server only**        | Bearer token required by `/api/cron/grading`         |
 | `UPSTASH_REDIS_REST_URL`        | **server only**        | Optional shared rate-limit backend                   |
@@ -289,193 +297,158 @@ Notes:
 | `SEED_ALLOW_PROD`               | seed script            | `1` required to seed a non-local Supabase URL        |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | client                 | Cloudflare Turnstile site key                        |
 | `TURNSTILE_SECRET_KEY`          | **server only**        | Cloudflare Turnstile secret                          |
-| `NEXT_PUBLIC_SITE_URL`           | client + server        | Absolute site URL for auth redirects                 |
+| `NEXT_PUBLIC_SITE_URL`           | client + server        | Absolute site URL for OTP/resend redirects           |
+| `GITHUB_TOKEN` (`GH_TOKEN`)     | **server only**        | Optional: publish/delete notebooks in the GitHub repo |
 
-Never prefix secrets with `NEXT_PUBLIC_`. The service role and AI provider keys are
-only read inside server-side code and server route handlers.
+Never prefix secrets with `NEXT_PUBLIC_`. The service role, AI, cron and GitHub keys
+are only read inside server-side code and server route handlers. Turnstile is
+optional in development but fails closed in production.
 
 ---
 
 ## 5. Security model (RLS)
 
-`public.is_admin()` is a `SECURITY DEFINER` function that checks the caller’s
-profile role. Every write policy uses it, so a student cannot become an admin or
-write class data.
+`public.is_admin()` and `public.is_teacher_or_admin()` are `SECURITY DEFINER`
+functions that check the caller's profile role. `mark_attendance()` is
+student-only; staff attendance writes use different RPCs. Every privileged write
+re-checks the caller's role inside the database or in a server action.
 
-| Table / view               | Student                                        | Teacher                         |
-| -------------------------- | ---------------------------------------------- | ------------------------------- |
-| `profiles`                 | read own; update display name/opt-out only     | read all; update all (service role for role/username) |
+| Table / view               | Student                                        | Staff                                   |
+| -------------------------- | ----------------------------------------------- | --------------------------------------- |
+| `profiles`                 | read own; update display name/email/opt-out only | read all; role/username via service role |
 | `sessions`                 | read (attendance code column is **not granted**) | full access; codes via RPC/service role |
-| `attendance`               | read own; writes only through `mark_attendance()` | full access (manual marking)   |
-| `assignments`              | read                                           | full access                     |
+| `attendance`               | read own; writes only through `mark_attendance()` | full access (manual marking)           |
+| `assignments`              | read                                            | full access                           |
 | `submissions`              | read own; insert own before deadline (grading columns must be empty) | read/write all |
-| `submission_similarity`    | no access                                      | full access                     |
-| `announcements`            | read                                           | full access                     |
-| `badges` / `student_badges`| badges read; own awards read                   | full access                     |
-| `points_config`            | read                                           | update                          |
-| `leaderboard` (view)       | `rank`, `display_name`, `points`, `weekly_points`, `weekly_rank` only; opted-out students excluded | same |
-| `storage.objects`          | upload/read only under `<auth.uid()>/…` and `.py` | read/delete all              |
+| `submission_similarity`    | no access                                       | full access                           |
+| `announcements`            | read                                            | full access                           |
+| `badges` / `student_badges`| badges read; own awards read                    | full access                           |
+| `points_config`            | read                                            | update                                |
+| `session_materials`        | read materials for sessions                     | upload/delete materials                |
+| `leaderboard` (view)       | `rank`, `display_name`, `points`, `weekly_points`, `weekly_rank` only; opted-out excluded | same |
+| `storage.objects`          | upload/read own submissions (`<uid>/…`), read session materials | read/delete all |
 
 Additional notes:
 
-- `mark_attendance(code)` is a definer RPC: it only inserts the caller’s own row,
-  only while the code is active, and never exposes other students’ attendance.
-- `generate_attendance_code(session, minutes)` is definer + admin-only; a new code
+- `mark_attendance(code)` is a definer RPC: it only inserts the caller's own row,
+  only while the code is active, and never exposes other students' attendance.
+- `generate_attendance_code(session, minutes)` is definer + staff-only; a new code
   immediately replaces the previous one and expires after the chosen window (1–240 min).
-- `admin_session_overview()` and `admin_student_metrics()` are definer RPCs that
-  re-check `is_admin()`; students get `forbidden`, and the metrics include only
-  aggregate attendance/score values.
-- `admin_assignment_overview()` is a definer RPC that re-checks `is_admin()`;
-  it returns per-assignment counts, class size and the class average. Students
-  get `forbidden`.
-- `admin_analytics()` and `admin_similarity_pairs(assignment)` are definer RPCs that
-  re-check `is_admin()`; the first returns aggregates only, the second joins both
-  students’ names/codes for a stored pair.
-- CSV exports never expose a route: each one is a server action that checks the caller’s
-  role, reads through the RLS-scoped client and returns the file body for a Blob download.
-- `my_standing(period)` returns the caller’s own rank / gap to the next rank.
-  Phase 4’s `my_breakdown()` supersedes it in the UI and additionally returns the
-  points components, streaks and visibility flags (always just one row: the caller).
-- `leaderboard_page(period)` is a definer RPC that returns only `rank`,
-  `display_name`, `points` and `is_me`; it excludes opted-out students and returns
-  no rows at all while the teacher has hidden the board.
+- `admin_session_overview()`, `admin_student_metrics()`, `admin_assignment_overview()`,
+  `admin_analytics()` and `admin_similarity_pairs()` are definer RPCs that re-check
+  staff/admin access; students get `forbidden`. HR RPCs are scoped to the HR role
+  with least-privilege grants and only create warnings for students.
+- CSV exports run in `"use server"` actions guarded by `is_admin()`, read through
+  the RLS-scoped client and return a Blob; no query-string token or signed URL.
+- `my_standing()` and `my_breakdown()` return only the caller's own rank/gap and
+  components (one row), so the UI cannot leak relative standing when the board is hidden.
+- `leaderboard_page(period)` is a definer RPC returning only `rank`, `display_name`,
+  `points` and `is_me`; it excludes opted-out students and returns no rows while the
+  teacher has hidden the board.
 - `my_progress_weeks(weeks)` and `admin_points_overview()` are read-only definer RPCs;
-  the admin one re-checks `is_admin()` (students get `forbidden`).
-- `points_config` is readable by all authenticated users and updatable by admins only.
-  Badge awarding runs in definer triggers and is idempotent; the helper functions are
+  `student_points()` is revoked from `authenticated` (privacy).
+- Badge awarding runs in definer triggers and is idempotent; helper functions are
   revoked from `anon`/`authenticated`.
-- AI grading writes only through the service-role client after an explicit admin
-  check. The queue claim uses `grading_attempts` + `grading_locked_at`, so two
-  workers cannot grade the same row; stale locks (2 min) are reclaimed.
-- Teacher review may update `final_score`, `status`, `graded_by` and `reviewed_at`;
-  `graded_by` is constrained to `ai` / `teacher`. Students have no UPDATE policy.
-- Flagged submissions are excluded from points and class averages until graded.
-- Students see file downloads through short-lived signed URLs; the bucket stays private.
-- Students have no UPDATE/DELETE policy on `submissions`, so grades are immutable
-  to them. Column grants also block writing `ai_score` / `final_score` on insert.
-- `student_points()` is revoked from `authenticated`; only the leaderboard view
-  and `my_standing()` (both definer-owned) can call it.
-- The `submissions` bucket is private; downloads use short-lived signed URLs.
+- AI grading writes only through the service-role client after an explicit staff
+  check; queue claims use `grading_attempts` + `grading_locked_at` so two workers
+  cannot grade the same row. Teacher review may set `final_score`, `status`,
+  `graded_by`, `reviewed_at` and feedback approval; students have no UPDATE policy.
+- Both buckets stay private. Submission downloads use short-lived signed URLs; text
+  submissions have `file_path = NULL`. Notebook publishing is explicit-only and the
+  target repo is public — see `HANDOFF.md` §8 for the open privacy decision.
+- The service role key is server-only; no secret is ever prefixed `NEXT_PUBLIC_`.
 
 ### Known limits
 
-- Rate limits fall back to in-memory per serverless instance unless Upstash
-  Redis is configured via `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`.
-- Grading is queued in `grading_jobs` and processed by the "Grade queued" action
-  and by the daily `/api/cron/grading` worker (protected by `CRON_SECRET`); both
-  use the same `grading_locked_at` claim logic, so runs are idempotent.
-- Attendance codes are short-lived by design. If a code leaks, generate a new one;
-  the old code stops working immediately.
-- CSV import creates users sequentially/concurrently (5 at a time); very large
-  classes should be split into batches of 200.
+- Rate limits fall back to in-memory per serverless instance unless Upstash Redis
+  is configured via `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` (fine for
+  one region, weaker with multiple instances).
+- Grading is queued in `grading_jobs` and processed by the manual queue action and
+  the daily `/api/cron/grading` worker (protected by `CRON_SECRET`), both idempotent.
+- Attendance codes are short-lived by design. If a code leaks, generate a new one.
+- CSV import creates users 5 at a time; split very large classes into batches of 200.
+- The `session_materials` table started from a legacy schema and is patched by
+  migrations 18–20; check before altering it.
 
 ---
 
 ## 6. Project structure
 
 ```
-src/
-  app/
-    [locale]/
-      layout.tsx            # <html lang/dir>, fonts, theme script, i18n provider
-      page.tsx              # role-aware redirect
-      login/                # login page + server action + form
-      (app)/                # authenticated shell (navbar + guards)
-        dashboard/          # student stats + live attendance banner
-        progress/           # points, weekly chart, breakdown, badges
-        leaderboard/        # weekly / all-time board (both roles)
-        assignments/        # student list + detail, upload, feedback
-        attendance/         # student session history
-        check-in/           # code entry (QR links land here)
-        profile/
-        admin/
-          page.tsx
-          analytics/        # totals, weekly attendance, grades, at-risk list
-          announcements/    # list + create; [id] = edit/delete
-          points/           # points rules, weekly reset, badge recalc, table
-          students/         # create, CSV import/export, search, reset password
-          sessions/         # list + create; [id] = code/QR + manual attendance
-          assignments/      # list + create; [id] = stats, edit, queue;
-                            # [id]/submissions/[submissionId] = review/override
-  components/
-    code-countdown.tsx      # live expiry timer
-    check-in-form.tsx
-    upload-submission-form.tsx
-    points/{weekly-chart,breakdown-bars,badge-grid}.tsx
-    admin/{attendance-form,code-panel,code-controls,create-session-form,
-           assignment-form,grade-pending-button,grade-submission-button,
-           review-form,points-config-form,reset-week-button,
-           recalculate-badges-button,announcement-form,
-           delete-announcement-form,similarity-panel,
-           csv-download-button,...}.tsx
-  actions/{auth,students,sessions,attendance,assignments,submissions,grading,points,
-           announcements,exports,similarity}.ts
-  i18n/                     # next-intl routing / request / navigation
-  lib/
-    auth.ts                 # cached user/profile + requireProfile/requireAdmin
-    supabase/{client,server,admin}.ts
-    students.ts             # service-role account creation (admin-only callers)
-    grading/
-      provider.ts           # OpenAI-compatible chat/completions client
-      service.ts            # queue claim, grade one/batch, status
-      prompt.ts             # bilingual grading prompt + injection guard
-      schema.ts             # zod grading response
-      mock.ts               # deterministic dev grader
-    validation.ts           # zod schemas
-    rate-limit.ts
-    csv.ts
-    csv-export.ts            # RFC-4180 CSV with BOM + CRLF
-    similarity.ts            # token shingles + Jaccard (pure, testable)
-  middleware.ts             # locale + session refresh + role route protection
-api/cron/grading/route.ts  # cron grading worker (Bearer CRON_SECRET)
-supabase/migrations/        # full schema, RLS, storage, phase 2/3/4/5 RPCs
-scripts/seed.mjs            # demo teacher/students/sessions
-messages/{en,ar}.json
+src/app/[locale]/
+  login | signup | verify-email           public auth (password + email OTP, Turnstile)
+  (app)/dashboard | progress | leaderboard | profile | attendance | sessions
+  (app)/check-in                           student self check-in (code / QR link)
+  (app)/assignments[/id]                   student assignments + Colab links
+  (app)/admin/...                          overview, students, sessions, attendance,
+                                           assignments, grading(+queue), points,
+                                           announcements, analytics
+  (app)/hr/...                             overview, announcements, students, attendance, warnings
+src/actions/                               auth, sessions, attendance, assignments,
+                                           submissions, grading, grading-settings, materials,
+                                           notebooks, points, students, similarity, exports, hr
+src/lib/                                   auth, validation, rate-limit, turnstile, env,
+                                           materials, csv/csv-export, notebook-github, drive,
+                                           colab, file-types, gamification, leaderboard-data
+src/lib/grading/                           provider, service, schema, prompt, mock, catalog
+src/lib/supabase/                          client (browser), server (RLS), admin (service role)
+src/middleware.ts                          locale + role + verification gate + cookie refresh
+src/app/api/                               auth/resend-otp, cron/grading
+messages/{en,ar}.json                      all UI strings (must stay at parity)
+supabase/migrations/                       53 files (hosted DB current through ...000025)
+tests/unit/                                csv-export, similarity
+scripts/seed.mjs                           demo teacher/students/sessions
 ```
 
 ---
 
 ## 7. Deploy to Vercel
 
-1. Push the repository to GitHub/GitLab.
-2. Import it in Vercel; the framework preset is detected automatically.
-3. Add the environment variables from section 4 (mark service role, AI and cron secrets
-   as sensitive; do not use `NEXT_PUBLIC_` for them). Node >= 20.6 is required.
-4. Deploy, then add the deployment URL to Supabase **Authentication → URL
-   Configuration** (Site URL + redirect URLs).
-5. Run the seed only if you want demo data in production: `SEED_ALLOW_PROD=1` plus an
-   explicit `SEED_ADMIN_PASSWORD` are required for a non-local Supabase URL, or keep
-   production clean and create the teacher account manually.
-6. Set `CRON_SECRET`; `vercel.json` schedules `GET /api/cron/grading` daily at 03:00
-   UTC, and the endpoint rejects any request without `Authorization: Bearer $CRON_SECRET`.
-   It reuses the same `grading_locked_at` claim logic as the manual queue action.
+1. Push the repository to GitHub; the Vercel framework preset is detected automatically.
+   Node >= 20.6 is required.
+2. Add all variables from section 4 (mark service role, AI, cron and GitHub tokens as
+   sensitive; never use `NEXT_PUBLIC_` for secrets).
+3. Deploy, then add the deployment URL to Supabase **Authentication → URL
+   Configuration** (Site URL + redirect URLs, including `/verify-email`).
+4. Keep public signup + email confirmation enabled, and configure Turnstile keys;
+   production auth requests fail closed without them.
+5. Seed only if you want demo data in production: `SEED_ALLOW_PROD=1` plus an explicit
+   `SEED_ADMIN_PASSWORD` are required, otherwise create staff accounts manually.
+6. `CRON_SECRET` protects `/api/cron/grading`; `vercel.json` schedules it daily at
+   03:00 UTC. Re-run the deploy after any Vercel env change.
+7. Run the smoke test in `HANDOFF.md` §9 after every deploy.
 
 ### Launch checklist
 
-1. **Supabase**: all six migrations applied; “Allow new users to sign up” **off**;
-   Site URL + redirect URLs point at the production domain; storage bucket `submissions`
-   exists (private, 100 KB limit).
-2. **Secrets**: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
-   `SUPABASE_SERVICE_ROLE_KEY`, `AI_API_KEY`, `AI_BASE_URL` and `CRON_SECRET` set in Vercel;
-   no secrets in the client bundle (`NEXT_PUBLIC_` prefix only for the first two).
-3. **First login**: create the teacher account (seed or manually through Supabase
-   Auth), sign in, and change the demo password immediately from **Profile**.
-4. **Smoke test in production**: log in as teacher and student; create a session,
-   check in with the code, upload a `.py`, grade it, run a similarity check, export
-   one CSV, open `/en` and `/ar` once each.
-5. **Backups**: enable Supabase daily backups (paid tiers) or schedule `pg_dump`;
-   the submissions bucket is the only file store — include it in any backup plan.
+1. **Supabase**: all 53 migrations applied; public signup + OTP enabled; Site URL and
+   redirects point at production; private buckets `submissions` (10 MB) and
+   `session-materials` (50 MB) exist.
+2. **Secrets**: Supabase URL/anon key, service role key, AI key (or `AI_MOCK`),
+   `CRON_SECRET`, Turnstile keys and `NEXT_PUBLIC_SITE_URL` set in Vercel; no secrets
+   in the client bundle.
+3. **First login**: create the staff accounts (seed or Supabase Auth), sign in and
+   change demo passwords immediately from **Profile**.
+4. **Smoke test in production**: follow `HANDOFF.md` §9 (login as teacher/student,
+   session + code + check-in, upload and grade, notebook publish warning, CSV export,
+   `/en` and `/ar`, leaderboard/points/analytics).
+5. **Backups**: enable Supabase daily backups or schedule `pg_dump`; include both
+   storage buckets in the backup plan.
 
 ---
 
-## 8. Roadmap
+## 8. Current status and roadmap
 
-- **Phase 1:** foundation, SQL + RLS, auth, admin students, profiles, dashboards, i18n.
-- **Phase 2:** sessions, rotating attendance codes + QR, self check-in UI, manual attendance, students table metrics.
-- **Phase 3:** assignments, `.py` uploads, OpenAI-compatible grading, admin review/override,
-  per-student rate limits.
-- **Phase 4:** points engine, leaderboard, badges and breakdowns.
-- **Phase 5:** similarity checking, announcements CRUD, CSV exports, analytics, i18n polish.
-- **Phase 6:** accessibility pass, seed enrichment for the analytics views, launch checklist.
-- **Phase 7 (current):** durable grading queue and cron worker, configurable submission formats,
-  teacher-scoped grading, feedback approval, session materials and multi-file uploads.
+Historical phases: **1** foundation/SQL+RLS/auth/i18n; **2** sessions + attendance;
+**3** assignments + AI grading; **4** points/leaderboard/badges; **5** similarity,
+announcements, CSV, analytics; **6** accessibility, seed enrichment, launch checklist;
+**7** durable queue, configurable formats, staff-scoped grading, feedback approval,
+session materials and multi-file uploads.
+
+Current (post-audit, Nov 2026): student self-signup + email OTP + Turnstile, teacher
+and HR roles with least-privilege RPCs, privacy hardening (`profiles.email`,
+`mark_attendance` student-only, `student_points()` revoked, `admin_points_overview`
+rebuilt), private materials bucket, explicit notebook publishing, and the session
+detail layout (materials left, attendance right, check-in below).
+
+For verified deploy state, decisions that must not be undone, open items/risks and
+the smoke test, see **`HANDOFF.md`** — it is the canonical handoff for this repo.

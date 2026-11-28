@@ -49,6 +49,14 @@ Verified in the hosted DB: `profiles.email` backfilled, `handle_new_user`,
 `mark_attendance`, `student_points`, `admin_points_overview` all exist,
 `session-materials` bucket exists with 10 materials, 0 published notebooks.
 
+**Auth email delivery (verified 2026-11-28):** Supabase Auth SMTP now uses
+Mailjet (`in-v3.mailjet.com:587`, API key/secret stored in Supabase Auth config,
+sender `belalhushelmy@gmail.com`). The old Brevo credentials failed with
+`535 Authentication failed` / account not activated, and Resend's
+`onboarding@resend.dev` can only mail the account owner. Signup was verified
+end-to-end in the browser: submit → `/verify-email`. Do not remove the Mailjet
+sender address or rotate the key without updating Supabase.
+
 ---
 
 ## 3. Dependencies & credentials
@@ -216,8 +224,11 @@ tests/unit/                                csv-export, similarity
    call; the code repo itself is also public.
 2. **Local AI grading** is unconfigured (no `AI_API_KEY` in `.env.local`); use
    `AI_MOCK=1` or add the key.
-3. `README.md` and `AGENTS.md` still carry some older phase wording; docs drift,
-   not a runtime bug.
+3. ~~`README.md` and `AGENTS.md` still carry some older phase wording; docs drift,
+   not a runtime bug.~~ **Resolved 2026-11-28:** both docs refreshed to the current
+   architecture (self-signup/OTP, Turnstile, teacher + HR roles, 53 migrations,
+   materials/notebooks, grading settings/queue, explicit notebook publishing).
+   Residual: `scripts/seed.mjs` header comment still says "Phases 1–5" (comment only).
 4. Rate limiting falls back to in-memory when Upstash vars are unset (fine for
    one region, weaker under multiple instances).
 5. No CI workflow; the checks in section 2 are run manually before pushing.
