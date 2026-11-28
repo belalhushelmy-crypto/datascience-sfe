@@ -1,286 +1,249 @@
-# HANDOFF — CS Sessions Hub (Teacher-Side Fixes)
+# SESSION BRIEF — Data Science SFE
 
-Generated 2026-11-21, updated 2026-11-25. Branch `feature/self-signup`, working tree clean.  
-Latest work: analytics null-array fix, direct-to-storage material uploads, hardened account deletion.  
-`npx tsc --noEmit` passes; `npm run check:i18n` passes (924 keys, EN/AR parity); `npm run build` passes. **No secret values are included here.**
+Last updated: 2026-11-28. Branch `main`, working tree clean, production deployed.
+This file is the canonical handoff. It contains **no secret values** (the repo is public).
 
 ---
 
-## 1. PROJECT
+## 1. What this is
 
-**CS Sessions Hub** — bilingual (EN/AR, full RTL) class hub for C++ fundamentals: attendance, assignments, AI feedback, points, badges, privacy-safe leaderboard.
+Bilingual (EN / AR, full RTL) class hub for Python fundamentals sessions:
+sessions + rotating check-in codes, attendance, assignments, AI grading,
+points / badges / leaderboard, announcements, analytics, CSV exports, session
+materials, HR views.
 
-**Stack**: Next.js 15.5.29 (App Router, React 19.3, TypeScript strict), Supabase (`@supabase/ssr` + Postgres/RLS/Storage), `next-intl` 4.15 (cookie locale, RTL), Tailwind 4, zod, Google Gemini → **now Kilo Code (OpenAI-compatible)** grading, qrcode, sharp.
+- **Repo:** `belalhushelmy-crypto/datascience-sfe` (public) — `origin/main`
+- **Production:** https://datascience-sfe.vercel.app
+- **Vercel project:** `datascince/datascience-sfe` (`prj_HkMWeZytukOWzlVYWIblYhqL1wvr`)
+- **Supabase project:** `axgenhgitkmfykpyfcyh` (`https://axgenhgitkmfykpyfcyh.supabase.co`)
 
-**Layout**:
+Stack: Next.js 15.5.29 (App Router, React 19.3, TS strict), Supabase
+(`@supabase/ssr` + Postgres/RLS/Storage), next-intl 4.15, Tailwind 4, zod 4,
+qrcode, sharp, vitest. AI grading is OpenAI-compatible (Kilo AI Gateway).
+
+---
+
+## 2. Current state (verified this session)
+
+| Check | Result |
+|---|---|
+| `git status` | clean, up to date with `origin/main` |
+| `npm ci` | passes (lockfile pinned to `@swc/helpers@0.5.24`) |
+| `npm run typecheck` | passes |
+| `npm run check:i18n` | 1251 keys EN = AR, full parity |
+| `npm test` | 8/8 passing (2 files) |
+| `npm run build` | passes |
+| Production deploy | READY (`e5e4b55`) |
+| Hosted DB | migrations applied through `20261128000025` |
+
+Latest commits:
+
 ```
-src/app/[locale]/login | signup | verify-email          # public auth screens
-src/app/[locale]/(app)/...                              # authenticated shell + pages
-src/app/api/auth/resend-otp/route.ts                    # only API route
-src/actions/*                                           # server actions
-src/components/                                         # UI, incl. turnstile-widget.tsx
-src/lib/{auth,validation,rate-limit,turnstile,env,env-client,types}.ts
-src/lib/supabase/{client,server,admin}.ts
-src/lib/grading/{provider,service,schema,prompt,mock}.ts  # AI grading pipeline
-src/middleware.ts                                       # locale + role + verification gate
-messages/{en,ar}.json (859 keys each) · supabase/migrations/ (17 files)
+e5e4b55 Session detail: materials left, attendance right, check-in below
+ee3130a Fix 28 audit findings: auth cookies, email, check-in, points privacy, CSV, notebooks and setup
+1a64303 Fix lockfile, middleware cookie refresh, profile email and check-in flow
+ae302e7 Audit: align AI provider docs/config, cron docs, Python leftovers, tests, rate limits and security
 ```
 
-**Run locally**:
+Verified in the hosted DB: `profiles.email` backfilled, `handle_new_user`,
+`mark_attendance`, `student_points`, `admin_points_overview` all exist,
+`session-materials` bucket exists with 10 materials, 0 published notebooks.
+
+---
+
+## 3. Dependencies & credentials
+
+### Toolchain
+- Node **>= 20.6** (`engines`); local machine runs Node 26 / npm 12.
+- All deps are in `package.json`; use `npm ci` (never `npm install` for a clean check).
+
+### Secrets location (NOT in the repo)
+`~/.config/cs-hub/env` (mode 600) holds:
+- `SUPABASE_TOKEN` — Supabase Management API (Personal Access Token)
+- `VERCEL_TOKEN` — Vercel CLI / API
+- `GITHUB_TOKEN` — GitHub fine-grained PAT (contents: write on the repo)
+
+Local `.env.local` (not committed) currently has:
+`NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
+`SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY`,
+`TURNSTILE_SECRET_KEY`, `VERCEL_OIDC_TOKEN`.
+**Missing locally:** `AI_API_KEY`, `AI_BASE_URL`, `AI_MODEL`, `CRON_SECRET`,
+`UPSTASH_*` → AI grading needs `AI_MOCK=1` in local dev unless you add the key.
+
+Vercel Production env (all set): `CRON_SECRET`, `GITHUB_TOKEN`, `AI_MOCK`,
+`AI_MODEL`, `AI_BASE_URL`, `AI_API_KEY`, `TURNSTILE_SECRET_KEY`,
+`NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `NEXT_PUBLIC_SITE_URL`,
+`SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
+`NEXT_PUBLIC_SUPABASE_URL`.
+
+### Test accounts
+Admin and student accounts exist in the hosted project. **Passwords are not
+written here** — ask the user or read them from their password manager.
+
+---
+
+## 4. Commands
+
 ```bash
-npm run dev          # http://localhost:3000 (requires .env.local)
-npm run build        # production build
-npm run typecheck    # tsc --noEmit
-npm run check:i18n   # node scripts/check-i18n-usage.mjs
-npm run seed         # npm run seed (needs .env.local)
+cd /home/belal/projects/cs-sessions-hub
+
+npm ci                 # clean install (lockfile is fixed)
+npm run dev            # http://localhost:3000 (needs .env.local)
+npm run typecheck
+npm run check:i18n
+npm test
+npm run build
+npm run seed           # needs SEED_ADMIN_PASSWORD; refuses prod unless SEED_ALLOW_PROD=1
 ```
 
-**Deploy**: Vercel (auto-deploy on push to `feature/self-signup`).  
-Supabase: hosted project `bweewmzvwfpjkncygpez.supabase.co`.
+### Push
 
----
-
-## 2. DECISIONS MADE (Must Never Be Undone)
-
-1. **Teachers/admins record attendance** by entering student IDs per session. Students cannot record attendance; they only see read-only attendance and points.
-2. **Roles** come from `profiles.role` (`student`/`teacher`/`admin`) loaded on the server; nav differs per role; teacher routes are protected; teachers are excluded from the leaderboard.
-3. **Theme**: Egypt navy `#0B3C6F` and bronze `#B58A5B`, dark and light. No purple.
-4. **Logos**: `public/brand/logo-dark-*` in dark mode, `logo-light-*` in light mode.
-5. **Assignments** accept file upload, pasted code text, or both; one shared grading function; student code is treated as data, never executed.
-6. **Self-signup**: 8-digit email code; `student_code` (CS-XXXX) auto-generated; role always `student`; teachers/admins created only by admin; username login still works for legacy `@cshub.local` accounts.
-7. **i18n**: no `.` inside key names (nested objects only); every key in BOTH `en.json` and `ar.json`.
-8. **AI grading**: provider-agnostic, OpenAI-compatible (`AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL`), server-side only, structured JSON output, clamps score 0..max_score.
-9. **Teacher access**: teachers can grade, review, view analytics, manage sessions/assignments/announcements, record attendance. Admin-only: student management (`/admin/students`), points config (`/admin/points`).
-10. **Storage**: text submissions have `file_path = NULL`; only file uploads get Storage signed URLs.
-
----
-
-## 3. DONE (Files Changed & Migrations)
-
-### Core Code Changes
-
-| File | Change |
-|------|--------|
-| `src/lib/turnstile.ts` | Trim secret/site keys; log config presence; explicit `invalid-input-secret` handling |
-| `src/app/[locale]/login/actions.ts` | Log token receipt + verification result |
-| `src/lib/grading/provider.ts` | **New file** — OpenAI-compatible provider (`AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL`); logs full URL, model, provider response body; explicit 404 handling; clamps score 0..max |
-| `src/lib/grading/service.ts` | Switch from `gemini.ts` to `provider.ts`; `gradingStatus()` returns real model |
-| `src/actions/grading.ts` | `isCurrentUserStaff()` (admin \| teacher); uses `createAdminClient` for grading |
-| `src/actions/assignments.ts` | `reviewSubmissionAction` uses `isCurrentUserStaff()` + `createAdminClient` |
-| `src/actions/similarity.ts` | `runSimilarityCheckAction` etc. use `isCurrentUserStaff()` |
-| `src/actions/grading.ts` | `gradePendingAction`, `gradeSubmissionAction` use `isCurrentUserStaff()` |
-| `src/lib/auth.ts` | Added `requireStaff` (alias for `requireTeacher`) |
-| `src/app/[locale]/(app)/admin/page.tsx` | `requireStaff` |
-| `src/app/[locale]/(app)/admin/analytics/page.tsx` | `requireStaff` + dev error display |
-| `src/app/[locale]/(app)/admin/assignments/page.tsx` | `requireStaff` + dev error display |
-| `src/app/[locale]/(app)/admin/assignments/[id]/page.tsx` | `requireStaff` + dev error display for similarity/overview |
-| `src/app/[locale]/(app)/admin/assignments/[id]/submissions/[submissionId]/page.tsx` | **Guard `createSignedUrl` with `submission_type === 'file' && file_path`** |
-| `src/app/[locale]/(app)/admin/assignments/[id]/page.tsx` | Error logging for RPCs |
-| `src/app/[locale]/(app)/admin/attendance/page.tsx` | Only query attendance when session selected; dev error logging |
-| `src/app/[locale]/(app)/admin/admin-attendance-client.tsx` | Accepts `errorMessage` prop; shows in dev |
-| `src/app/[locale]/(app)/admin/announcements/page.tsx` | `requireStaff` |
-| `src/app/[locale]/(app)/admin/announcements/[id]/page.tsx` | `requireStaff` |
-| `src/app/[locale]/(app)/admin/sessions/page.tsx` | `requireStaff` |
-| `src/app/[locale]/(app)/admin/sessions/[id]/page.tsx` | `requireStaff` |
-| `src/lib/grading/gemini.ts` | **Deprecated** — kept for reference, no longer imported |
-| `src/lib/grading/config.ts` | Removed (merged into `provider.ts`) |
-| `.env.example` | Added `AI_API_KEY`, `AI_BASE_URL`, `AI_MODEL`, `AI_MOCK`; deprecated `GEMINI_*` |
-
-### Migrations Created (Local)
-
-| File | Purpose |
-|------|---------|
-| `20261120000001_teacher_attendance_access.sql` | Attendance RLS for teachers (`is_teacher_or_admin`) |
-| `20261120000002_lookup_email_by_username.sql` | `get_email_by_username` RPC (anon + authenticated) |
-| `20261121000001_fix_submission_insert.sql` | `file_path` nullable; `submission_type` in student insert grant |
-| `20261121000002_fix_teacher_rpc_access.sql` | `admin_assignment_overview`, `admin_list_sessions` → `is_teacher_or_admin` |
-| `20261121000002_fix_teacher_similarity_access.sql` | `admin_similarity_pairs` → `is_teacher_or_admin` |
-| `20261121000003_fix_teacher_profile_access.sql` | Profiles SELECT policy → `is_teacher_or_admin` |
-| `20261121000004_fix_remaining_admin_rpcs.sql` | `admin_session_overview`, `admin_student_metrics`, `admin_analytics`, `admin_points_overview` → `is_teacher_or_admin` (drop + create with unique delimiters) |
-| `20261124000001_fix_staff_rls_and_rpcs.sql` | **New.** Corrects `admin_analytics` (`av.avg_percent`), corrects `admin_points_overview` ambiguity, teacher SELECT on `submissions`, staff policies on `submission_similarity` and storage, staff `generate_attendance_code`, announcements staff RLS. |
-| *(renamed)* `20260615000000_text_submission.sql` → `20260615000001_text_submission.sql`; `20261121000002_fix_teacher_similarity_access.sql` → `20261121000005_...` | Duplicate migration version numbers fixed. |
-
-### 2026-11-24 follow-up (UI-only)
-
-| File | Change |
-|------|--------|
-| `src/actions/sessions.ts`, `assignments.ts`, `announcements.ts`, `similarity.ts`, `exports.ts` | Gate changed from admin-only to staff (admin \| teacher). |
-| `src/actions/attendance.ts` | Bulk lookup splits UUIDs vs student codes (no uuid cast error). |
-| `src/app/[locale]/(app)/admin/attendance/page.tsx` | Loads attendance for the default session. |
-| `src/app/[locale]/(app)/admin/admin-attendance-client.tsx` | Textarea moved inside the record form. |
-| `src/app/[locale]/(app)/check-in/page.tsx` + `check-in-form.tsx` | **New** check-in page + form using `checkInAction`. |
-| `src/components/site-header.tsx` | Students/Points nav hidden from teachers; Check in link for students. |
-| `src/app/[locale]/(app)/admin/page.tsx` | Admin-only cards hidden from teachers. |
-| `src/app/[locale]/(app)/dashboard/page.tsx` | Check-in link in active-session card. |
-| `messages/en.json`, `messages/ar.json` | Nav key `checkIn`; GEMINI wording → `AI_API_KEY`/`AI_BASE_URL`. |
-| `README.md`, `src/lib/grading/mock.ts` | GEMINI wording → AI_* wording. |
-| `src/app/[locale]/(app)/profile/*`, `src/app/[locale]/reset-password/*`, `src/middleware.ts` | Self-service password change via verification email (requestPasswordChangeAction + reset-password page). |
-
-### 2026-11-25 fixes
-
-| File | Change |
-|------|--------|
-| `src/actions/materials.ts` | **New** `createMaterialUploadUrlAction` (staff-gated signed upload URL). `addMaterialAction` no longer reads file bytes; it accepts `file_path` + `mime_type` and validates the path belongs to the session. |
-| `src/components/admin/materials-panel.tsx` | Browser uploads via `supabase.storage.upload()` (standard multipart endpoint). Signed-URL PUTs were observed to land the file but never return a response for larger payloads, leaving the form stuck on "Saving…". |
-| `src/lib/materials.ts` | **New** shared bucket name, 50 MB limit, filename sanitizer. |
-| `src/actions/students.ts` | Delete now logs the full auth error (`message/status/name/code`), verifies the profile cascade ran, and cleans up a leftover profile. |
-| `supabase/migrations/20261125000002_harden_handle_new_user.sql` | **New** `handle_new_user` requires `username` + `full_name` metadata. Stops silent `"Student"` placeholder profiles when `generateLink`/dashboard creates a user without metadata. |
-| `src/app/[locale]/(app)/admin/analytics/page.tsx` | Null-safe `weeks`/`grades`/`at_risk`; Attendance/Average show `—` instead of `NaN%` when the RPC omits totals. |
-| `messages/en.json`, `messages/ar.json` | `admin.session.errors.uploadUrlFailed`; `admin.students.role`. |
-
-Note: `check-in` and `/reset-password` were removed earlier (OTP password change and manual attendance only).
-
----
-
-## 4. IN PROGRESS / BROKEN — Root Causes & Evidence
-
-### ERROR 1: Turnstile `invalid-input-secret` on every login
-**Log**: `[Turnstile] Verification response: { success: false, errorCodes: ['invalid-input-secret'] }`  
-**Root cause**: `TURNSTILE_SECRET_KEY` in Vercel Production scope has whitespace/newline, or secret/site key swapped, or keys from different Cloudflare widgets, or not redeployed after setting.  
-**Evidence**: `src/lib/turnstile.ts:22-23` reads `process.env.TURNSTILE_SECRET_KEY` without `.trim()` (now fixed).  
-**Status**: Code fix deployed; must verify Vercel env vars and redeploy.
-
-### ERROR 2: AI Grading 404
-**Log**: `AI grading failed with status 404 (attempt 1)`  
-**Root cause**: Wrong `AI_BASE_URL` path or unknown model ID; no response body logged.  
-**Evidence**: `src/lib/grading/provider.ts:197` builds `${config.baseUrl}/chat/completions`; line 225 only logged status.  
-**Fix deployed**: Logs full URL, model, provider response body; explicit 404 handling.  
-**Status**: Code fix deployed; must set Vercel env vars `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL`.
-
-### ERROR 3: Storage Crash on Text Submissions
-**Log**: `TypeError: Cannot read properties of null (reading 'replace') at bb._getFinalPath`  
-**Root cause**: `createSignedUrl(data.file_path)` called with `null` for text submissions (where `file_path` is NULL).  
-**Evidence**: `src/app/[locale]/(app)/admin/assignments/[id]/submissions/[submissionId]/page.tsx:86-88` called `createSignedUrl(data.file_path)` unconditionally.  
-**Fix deployed**: Guard with `submission_type === 'file' && file_path`.
-
-### ERROR 4: Similarity Pairs "Could not load similarity pairs"
-**Root cause**: RPC `admin_similarity_pairs` checks `is_admin()` only.  
-**Evidence**: Migration `20261121000002_fix_teacher_similarity_access.sql` updates to `is_teacher_or_admin()` — **must be run in Supabase**.
-
-### ERROR 5: Attendance / Review Pages for Teachers
-**Root cause**: Multiple admin RPCs (`admin_session_overview`, `admin_student_metrics`, `admin_analytics`, `admin_points_overview`) and `profiles` SELECT policy check `is_admin()` only.  
-**Evidence**: Migrations `20261121000003_fix_teacher_profile_access.sql` and `20261121000004_fix_remaining_admin_rpcs.sql` fix these — **must be run in Supabase**.
-
----
-
-## 5. DATABASE STATE
-
-### Migrations (Local, 19 files)
-```
-20260101000000_init.sql
-20260101000100_reference_data.sql
-20260201000000_phase2.sql
-20260301000000_phase3.sql
-20260401000000_phase4.sql
-20260501000000_phase5.sql
-20260601000000_phase6_attendance_teacher_role.sql
-20260615000000_self_signup.sql
-20260615000001_text_submission.sql
-20261120000001_teacher_attendance_access.sql
-20261120000002_lookup_email_by_username.sql
-20261121000001_fix_submission_insert.sql
-20261121000002_fix_teacher_rpc_access.sql
-20261121000003_fix_teacher_profile_access.sql
-20261121000004_fix_remaining_admin_rpcs.sql
-20261121000005_fix_teacher_similarity_access.sql
-20261124000001_fix_staff_rls_and_rpcs.sql
-20261125000001_session_materials.sql
-20261125000002_harden_handle_new_user.sql
+```bash
+export GH_LOGIN=belalhushelmy-crypto
+export GH_TOKEN=$(grep '^GITHUB_TOKEN=' ~/.config/cs-hub/env | cut -d= -f2-)
+export GIT_ASKPASS=/tmp/opencode/gh-askpass.sh
+git pull --rebase origin main && git push origin main
 ```
 
-### Hosted Supabase — verified 2026-11-25
-- All migrations **through `20261125000001_session_materials.sql` are applied** (probed directly: `session_materials` table, `session-materials` bucket = private/50 MB/all MIME, staff upload, student SELECT + signed URLs, `admin_analytics`, `admin_points_overview`, `admin_list_sessions`, `admin_student_metrics`, `get_email_by_username`, text-submission columns, `announcements.pinned`, `profiles.email`).
-- **Still to run**: `supabase/migrations/20261125000002_harden_handle_new_user.sql` (metadata guard). Run it in the Supabase SQL Editor.
-- `admin_analytics` returns `null` for `grades`/`at_risk` when there is no data — the page now handles this.
+### Deploy
 
----
-
-## 6. ENV VARS (Names Only)
-
-| Variable | Where | Notes |
-|----------|-------|-------|
-| `NEXT_PUBLIC_SUPABASE_URL` | Local + Vercel | |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Local + Vercel | |
-| `SUPABASE_SERVICE_ROLE_KEY` | Local + Vercel | **Secret** |
-| `GEMINI_API_KEY` | Local + Vercel | Legacy (deprecated) |
-| `GEMINI_MODEL` | Local + Vercel | Legacy |
-| `GEMINI_MOCK` | Local + Vercel | Dev only |
-| `AI_API_KEY` | Local + Vercel | **Secret** — Kilo/OpenAI key |
-| `AI_BASE_URL` | Local + Vercel | e.g., `https://api.kilo.ai/v1` |
-| `AI_MODEL` | Local + Vercel | e.g., `kilo-code-v1` |
-| `AI_MOCK` | Local + Vercel | Dev only (`1` = mock) |
-| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Local + Vercel | Cloudflare site key |
-| `TURNSTILE_SECRET_KEY` | Local + Vercel | **Secret** — Cloudflare secret |
-| `NEXT_PUBLIC_SITE_URL` | Local + Vercel | e.g., `https://cs-sessions-hub.vercel.app` |
-| `SEED_ADMIN_PASSWORD` | Local + Vercel | **Secret** — `npm run seed` only |
-| `SEED_STUDENT_PASSWORD` | Local + Vercel | **Secret** — `npm run seed` only |
-
-**Critical**: `TURNSTILE_SECRET_KEY` must be **trimmed** (no whitespace/newline). `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` must come from the **same Cloudflare Turnstile widget**. Domain in widget must include Vercel domain.
-
----
-
-## 7. NEXT STEPS (Ordered)
-
-1. **Run SQL in Supabase** (see section 5) — 5 separate executions.
-2. **Set Vercel env vars** (Production scope): `AI_API_KEY`, `AI_BASE_URL`, `AI_MODEL`, `AI_MOCK=0`, verify `TURNSTILE_SECRET_KEY` (no whitespace), `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `NEXT_PUBLIC_SITE_URL=https://cs-sessions-hub.vercel.app`.
-3. **Redeploy on Vercel** (push or manual redeploy).
-4. **Verify Cloudflare Turnstile**: Widget → Domains → add `cs-sessions-hub.vercel.app` (and `localhost` for dev).
-5. **Test as teacher "mohamed"**:
-   - [ ] Login → Turnstile works
-   - [ ] `/admin/assignments` → list loads, overview stats show
-   - [ ] "Grade N queued" → works, shows real provider error if fails
-   - [ ] `/admin/assignments/[id]/submissions/[id]` → opens, code renders, AI feedback shows, teacher can override grade
-   - [ ] `/admin/attendance` → sessions dropdown loads, student list loads, can record by IDs
-   - [ ] Assignment detail → "Similarity" section loads pairs with student names
-   - [ ] `/admin/analytics` → totals, weeks, grades, at-risk load
-   - [ ] Student login → only own data visible
-   - [ ] Set invalid `AI_API_KEY` → grading shows real provider error, submission stays pending
-
----
-
-## 8. GOTCHAS
-
-1. **RLS + Service Role**: Teacher pages use `createClient()` (user session) for reads, but **writes** (grading, review, attendance recording) must use `createAdminClient()` (service role) to bypass RLS. The code now does this for grading/review actions.
-
-2. **Turnstile Secret Whitespace**: Vercel env var UI sometimes adds trailing newline. `.trim()` added in code, but fix in Vercel UI too.
-
-3. **Turnstile Keys Must Match**: Site key and secret must come from **same Cloudflare Turnstile widget**. Domain in widget must include Vercel domain.
-
-4. **Supabase RPCs & `is_teacher_or_admin()`**: The function `public.is_teacher_or_admin()` exists in `20260601000000_phase6_attendance_teacher_role.sql` and `20261120000001_teacher_attendance_access.sql`. If missing, create it.
-
-4. **AI Provider Config**: `AI_BASE_URL` must end with `/v1` or not? Code does `${config.baseUrl.replace(/\/$/, "")}/chat/completions` — both work.
-
-5. **AI Grading 404**: Usually wrong `AI_BASE_URL` path (missing `/v1`) or unknown `AI_MODEL`. Log now shows full URL + response body.
-
-6. **Storage `file_path` NULL**: Text submissions have `file_path = NULL`. Code now guards `createSignedUrl` with `submission_type === 'file' && file_path`.
-
-6. **PostgREST Schema Cache**: After running SQL, always run `notify pgrst, 'reload schema';`.
-
-7. **i18n Parity**: Run `npm run check:i18n` after any message changes. 858 keys each locale, 0 mismatches.
-
-8. **Role Checks**: `requireAdmin` = admin only; `requireTeacher` = admin + teacher; `requireStaff` = alias for `requireTeacher`. Use `requireStaff` for panel pages teachers should access.
-
-9. **Migration Delimiters**: When running multiple `CREATE FUNCTION` in one batch, use unique dollar-quote delimiters (`$name$`) or run each separately.
-
-10. **Vercel Redeploy**: After env var changes, **must redeploy** (Vercel Dashboard → Deployments → ⋯ → Redeploy → Production).
-
----
-
-## UNCOMMITTED CHANGES
-
-```
-$ git status
-On branch feature/self-signup
-Your branch is up to date with 'origin/feature/self-signup'.
-
-nothing to commit, working tree clean
-
-$ git diff --stat
-(no output)
+```bash
+export VERCEL_TOKEN=$(grep '^VERCEL_TOKEN=' ~/.config/cs-hub/env | cut -d= -f2-)
+npx --yes vercel deploy --prod --yes
 ```
 
-All changes committed. Ready for next session.
+### Apply a migration (preferred: Management API)
+
+```bash
+TOKEN=$(grep '^SUPABASE_TOKEN=' ~/.config/cs-hub/env | cut -d= -f2-) TOKEN="$TOKEN" node -e '
+const fs=require("fs");
+fetch("https://api.supabase.com/v1/projects/axgenhgitkmfykpyfcyh/database/query",{
+  method:"POST",
+  headers:{Authorization:`Bearer ${process.env.TOKEN}`,"Content-Type":"application/json"},
+  body:JSON.stringify({query:fs.readFileSync(process.argv[1],"utf8")})
+}).then(async r=>console.log(r.status,(await r.text()).slice(0,300)));
+' supabase/migrations/<file>.sql
+```
+
+Expect `201 []`. Migrations already end with `notify pgrst, 'reload schema';`.
+Fallback: Supabase Dashboard → SQL Editor (the browser session may be signed out).
 
 ---
 
-**End of HANDOFF.md**
+## 5. Code map
+
+```
+src/app/[locale]/
+  login | signup | verify-email            public auth (8-digit email OTP)
+  (app)/dashboard | progress | leaderboard | profile | attendance | sessions
+  (app)/check-in                           student self check-in (code / QR link)
+  (app)/assignments[/id]                   student assignments + Colab links
+  (app)/admin/...                          overview, students, sessions, attendance,
+                                           assignments, grading(+queue), points,
+                                           announcements, analytics
+  (app)/hr/...                             HR announcements, students, attendance, warnings
+src/actions/                               server actions (auth, sessions, attendance,
+                                           assignments, submissions, grading, materials,
+                                           notebooks, points, students, similarity, exports, hr)
+src/lib/                                   auth, validation, rate-limit, turnstile, env,
+                                           materials, csv(-export), notebook-github, drive,
+                                           colab, file-types, gamification, similarity
+src/lib/grading/                           provider, service, schema, prompt, mock, catalog
+src/lib/supabase/                          client (browser), server (RLS), admin (service role)
+src/middleware.ts                          locale + role + verification gate + cookie refresh
+messages/{en,ar}.json                      all UI strings (must stay at parity)
+supabase/migrations/                       53 files; hosted DB is current through ...000025
+tests/unit/                                csv-export, similarity
+```
+
+---
+
+## 6. Decisions that must not be undone
+
+1. **Attendance**: students self check in only with a live code; staff can also
+   record/edit manually. `mark_attendance` is student-only (migration 25).
+2. **Roles** come from `profiles.role`; staff = admin + teacher. Admin-only:
+   student management, points config. HR role has its own `/hr` area.
+3. **Theme**: Egypt navy `#0B3C6F` + bronze `#B58A5B`, light and dark, no purple.
+4. **i18n**: nested keys only (no `.` in key names), every key in both locales.
+   `npm run check:i18n` must stay green.
+5. **AI grading**: OpenAI-compatible, server-only, structured JSON re-validated
+   with zod, score clamped to `0..max_score`, durable `grading_jobs` queue plus
+   `/api/cron/grading` (Bearer `CRON_SECRET`, daily 03:00 via `vercel.json`).
+6. **Storage**: text submissions have `file_path = NULL`; only file uploads get
+   signed URLs. Materials bucket is private, 50 MB, paths `<session_id>/<file>`.
+7. **Notebooks are never auto-published.** Publishing to the public GitHub repo
+   is an explicit admin/teacher action with a consent warning.
+8. **Service role key is server-only**; never expose it to the client.
+9. **RLS on every table**; writes that must bypass RLS go through
+   `createAdminClient()` after an explicit role check.
+
+---
+
+## 7. Work completed in the last session
+
+- Lockfile fixed (`@swc/helpers@0.5.24`) → `npm ci` works.
+- `middleware.ts` now writes refreshed Supabase cookies onto the response
+  (sessions no longer die after ~1h).
+- `handle_new_user` stores `email`; existing rows backfilled (migration 23).
+- Session detail page shows the check-in code/QR/link panel; new student
+  `/check-in` page + action + nav link.
+- OTP inputs accept 6–8 digits (paste, submit, validation) to match the project's
+  8-digit setting.
+- `admin_points_overview` rebuilt on `student_points`; `student_points` execute
+  revoked from `authenticated` (privacy) (migration 24).
+- Image/PDF submissions stay `pending` for manual review instead of `failed`.
+- Attendance "today" uses `cairoToday()`; attendance rate counts only sessions
+  since the student joined; CSV `on_time` is empty for non-submitters.
+- Assignment delete aborts before file cleanup on DB failure; material delete
+  validates `file_path` stays inside the session folder.
+- Notebook publishing is explicit-only; the two previously published notebooks
+  were deleted from the public repo and their DB paths cleared.
+- Minor: real double-space Tab in the code editor, CSS class typo, dead
+  `turnstileSiteKey` removed, Turnstile token log removed, generic signup error,
+  duplicate `grading/settings` route removed, username change no longer copies
+  the whole profile into `user_metadata`, assignment submissions limit 100 → 500.
+- Session detail layout: **materials left, attendance right, check-in below**.
+
+---
+
+## 8. Open items / risks
+
+1. **Notebook privacy (blocked on a decision).** Colab delivery currently points
+   at the **public** repo `belalhushelmy-crypto/datascience-sfe/notebooks`. The
+   audit wants a **private** repo. Options: separate private repo + Colab's
+   GitHub auth flow, or drop Colab links for private notebooks. Needs the user's
+   call; the code repo itself is also public.
+2. **Local AI grading** is unconfigured (no `AI_API_KEY` in `.env.local`); use
+   `AI_MOCK=1` or add the key.
+3. `README.md` and `AGENTS.md` still carry some older phase wording; docs drift,
+   not a runtime bug.
+4. Rate limiting falls back to in-memory when Upstash vars are unset (fine for
+   one region, weaker under multiple instances).
+5. No CI workflow; the checks in section 2 are run manually before pushing.
+
+---
+
+## 9. Smoke test after any deploy
+
+- `/en` and `/ar` load; language switch persists.
+- Login (admin) → `/admin` cards; login (student) → `/dashboard`.
+- Admin → Sessions → open a session: materials left, attendance right, code panel
+  below; rotate a code, open the QR link, check in as a student.
+- Student → Assignments → upload `.py`; status moves to graded/queued.
+- Admin → review page → feedback edits, approve, final score; notebook publish
+  button appears only for `.ipynb` and shows the public-repo warning.
+- `/leaderboard`, `/progress`, `/admin/points`, `/admin/analytics` load without
+  RPC errors.
+- CSV export from an assignment downloads and opens.
+
+## 10. Gotchas
+
+- After deleting/adding a route, run `rm -rf .next/types` before `typecheck`
+  (stale generated types otherwise fail).
+- Multi-function SQL: use unique `$tag$` delimiters or run statements separately.
+- PostgREST caches schema: always end migrations with `notify pgrst, 'reload schema';`.
+- `createSignedUrl(null)` crashes — always guard on `submission_type === 'file'`.
+- Vercel env changes require a redeploy.
+- The `session_materials` table started from a legacy schema (`kind`/`url`/
+  `storage_path`) and is patched by migrations 18–20; check before altering it.
