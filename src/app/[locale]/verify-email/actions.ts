@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { createClient } from "@/lib/supabase/server";
-import { rateLimitAsync } from "@/lib/rate-limit";
+import { sharedRateLimit } from "@/lib/rate-limit-db";
 import { toLocale } from "@/lib/locale";
 import { verifyOtpSchema } from "@/lib/validation";
 import type { VerifyOtpState } from "@/lib/types";
@@ -21,7 +21,7 @@ export async function verifyOtpAction(
   const headerList = await headers();
   const ip = (headerList.get("x-forwarded-for") ?? "local").split(",")[0]?.trim() || "local";
   const rawEmail = String(formData.get("email") ?? "").trim().toLowerCase();
-  const limit = await rateLimitAsync(`verify:${ip}:${rawEmail}`, 10, 600_000);
+  const limit = await sharedRateLimit(`verify:${ip}:${rawEmail}`, 10, 600_000);
   if (!limit.ok) {
     return { status: "error", error: t("tooManyAttemptsTenMinutes") };
   }

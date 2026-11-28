@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { rateLimitAsync } from "@/lib/rate-limit";
+import { sharedRateLimit } from "@/lib/rate-limit-db";
 import { toLocale } from "@/lib/locale";
 
 const emailSchema = z.string().trim().email().max(254);
@@ -23,9 +23,9 @@ export async function POST(request: NextRequest) {
     // a third-party widget loading successfully on the student's device.
     const ip = (request.headers.get("x-forwarded-for") ?? "local").split(",")[0]?.trim() || "local";
     const [perEmail, perMinute, perHour] = await Promise.all([
-      rateLimitAsync(`resend:email:${ip}:${email}`, 10, 600_000),
-      rateLimitAsync(`resend:ip-minute:${ip}`, 30, 60_000),
-      rateLimitAsync(`resend:ip-hour:${ip}`, 100, 3_600_000),
+      sharedRateLimit(`resend:email:${ip}:${email}`, 10, 600_000),
+      sharedRateLimit(`resend:ip-minute:${ip}`, 30, 60_000),
+      sharedRateLimit(`resend:ip-hour:${ip}`, 100, 3_600_000),
     ]);
     if (!perMinute.ok) {
       return NextResponse.json({ error: t("tooManyAttempts") }, { status: 429 });
