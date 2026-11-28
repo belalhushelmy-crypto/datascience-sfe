@@ -1,14 +1,12 @@
 "use client";
 
-import { useActionState, useCallback, useEffect, useState } from "react";
+import { useActionState, useState } from "react";
 import { useTranslations } from "next-intl";
 import { signupAction } from "./actions";
 import type { SignupState } from "@/lib/types";
 import { Alert, inputClass, labelClass } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
-import { TurnstileWidget } from "@/components/turnstile-widget";
 import Link from "next/link";
-import { turnstileSiteKey } from "@/lib/env-client";
 
 const initialState: SignupState = { status: "idle" };
 
@@ -16,26 +14,10 @@ export function SignupForm({ locale }: { locale: string }) {
   const t = useTranslations("auth");
   const [state, formAction] = useActionState(signupAction, initialState);
   const [showPassword, setShowPassword] = useState(false);
-  const siteKey = turnstileSiteKey();
-  const captchaRequired = Boolean(siteKey);
-  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
-  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
-
-  const handleTurnstileVerify = useCallback((token: string | null) => {
-    setTurnstileToken(token);
-  }, []);
-
-  useEffect(() => {
-    if (state.status === "error") {
-      setTurnstileToken(null);
-      setTurnstileResetKey((key) => key + 1);
-    }
-  }, [state]);
 
   return (
     <form action={formAction} className="mt-8 space-y-4">
       <input type="hidden" name="locale" value={locale} />
-      <input type="hidden" name="turnstile_token" value={turnstileToken ?? ""} />
 
       {/* Honeypot field - hidden from humans, filled by bots */}
       <div style={{ display: "none" }} aria-hidden="true">
@@ -177,17 +159,9 @@ export function SignupForm({ locale }: { locale: string }) {
         />
       </div>
 
-      {/* Cloudflare Turnstile CAPTCHA: renders nothing when no site key is configured. */}
-      <TurnstileWidget onVerify={handleTurnstileVerify} resetKey={turnstileResetKey} />
-
       {state.status === "error" ? <Alert>{state.error}</Alert> : null}
 
-      <SubmitButton
-        idle={t("signUp")}
-        pendingLabel={t("signingUp")}
-        className="w-full"
-        disabled={captchaRequired && !turnstileToken}
-      />
+      <SubmitButton idle={t("signUp")} pendingLabel={t("signingUp")} className="w-full" />
 
       <p className="mt-6 text-center text-sm text-[var(--ink-soft)] ">
         {t("alreadyHaveAccount")}

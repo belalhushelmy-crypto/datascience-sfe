@@ -1,12 +1,13 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { createClient } from "@/lib/supabase/server";
+import { sharedRateLimit } from "@/lib/rate-limit-db";
 import { toLocale } from "@/lib/locale";
 import { signupSchema } from "@/lib/validation";
 import type { SignupState } from "@/lib/types";
-import { verifyTurnstile } from "@/lib/turnstile";
 
 export async function signupAction(
   _previous: SignupState,
@@ -19,19 +20,6 @@ export async function signupAction(
   const honeypot = formData.get("website");
   if (honeypot) {
     return { status: "error", error: t("errors.botDetected") };
-  }
-
-  // Verify Turnstile token if configured
-  const turnstileToken = formData.get("turnstile_token") as string | null;
-  const turnstileResult = await verifyTurnstile(turnstileToken);
-  if (!turnstileResult.ok) {
-    return {
-      status: "error",
-      error:
-        turnstileResult.code === "not_configured"
-          ? t("errors.captchaNotConfigured")
-          : t("errors.turnstileFailed"),
-    };
   }
 
   const parsed = signupSchema.safeParse({
@@ -56,9 +44,20 @@ export async function signupAction(
 
   const { username, email, password } = parsed.data;
 
-  // Rate limit: per IP + per email
-  // We'll use a simple in-memory approach for dev, but in production you'd want a DB table
-  // For now, we'll rely on Supabase's built-in rate limiting on auth endpoints
+  // CAPTCHA is not used: registration is protected by the honeypot above and
+  // shared, per-IP / per-email rate limits instead.
+  const headerList = await headers();
+  const ip = (headerList.get("x-forwarded-for") ?? "local").split(",")[0]?.trim() || "local";
+  const [perIp, perEmail] = await Promise.all([
+    sharedRateLimit(`signup:ip:${ip}`, 10, 60_000),
+    sharedRateLimit(`signup:email:${email}`, 5, 600_000),
+  ]);
+  if (!perIp.ok) {
+    return { status: "error", error: t("tooManyAttempts") };
+  }
+  if (!perEmail.ok) {
+    return { status: "error", error: t("tooManyAttemptsTenMinutes") };
+  }
 
   const supabase = await createClient();
 

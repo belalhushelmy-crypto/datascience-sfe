@@ -4,10 +4,9 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { createClient } from "@/lib/supabase/server";
-import { rateLimitAsync } from "@/lib/rate-limit";
+import { sharedRateLimit } from "@/lib/rate-limit-db";
 import { safeRedirectPath, toLocale } from "@/lib/locale";
 import { loginSchema, normalizeUsername } from "@/lib/validation";
-import { verifyTurnstile } from "@/lib/turnstile";
 
 export async function loginAction(
   _previous: { error: string | null },
@@ -29,22 +28,10 @@ export async function loginAction(
   const forwarded = headerList.get("x-forwarded-for") ?? "local";
   const ip = forwarded.split(",")[0]?.trim() || "local";
 
-  const limit = await rateLimitAsync(`login:${ip}:${parsed.data.username}`, 10, 60_000);
+  const identifierForLimit = normalizeUsername(parsed.data.username) || parsed.data.username.toLowerCase();
+  const limit = await sharedRateLimit(`login:${ip}:${identifierForLimit}`, 10, 60_000);
   if (!limit.ok) {
     return { error: t("tooManyAttempts") };
-  }
-
-  // Verify Turnstile token if configured
-  const turnstileToken = formData.get("turnstile_token") as string | null;
-  const turnstileResult = await verifyTurnstile(turnstileToken);
-  if (!turnstileResult.ok) {
-    console.warn("[Login] Turnstile verification failed:", turnstileResult);
-    return {
-      error:
-        turnstileResult.code === "not_configured"
-          ? t("errors.captchaNotConfigured")
-          : t("errors.turnstileFailed"),
-    };
   }
 
   const supabase = await createClient();
