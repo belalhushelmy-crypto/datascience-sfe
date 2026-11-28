@@ -1,13 +1,11 @@
 "use client";
 
-import { useActionState, useCallback, useState, useEffect } from "react";
+import { useActionState, useState, useEffect } from "react";
 import { useTranslations } from "next-intl";
 import { verifyOtpAction } from "./actions";
 import type { VerifyOtpState } from "@/lib/types";
 import { Alert, inputClass } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
-import { TurnstileWidget } from "@/components/turnstile-widget";
-import { turnstileSiteKey } from "@/lib/env-client";
 import Link from "next/link";
 
 // Support both 6 and 8 digit OTPs (Supabase default is 6, can be configured to 8)
@@ -22,21 +20,6 @@ export function VerifyEmailForm({ locale, email }: { locale: string; email: stri
   const [focusedIndex, setFocusedIndex] = useState(0);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [resendError, setResendError] = useState<string | null>(null);
-  const siteKey = turnstileSiteKey();
-  const captchaRequired = Boolean(siteKey);
-  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
-  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
-
-  const handleTurnstileVerify = useCallback((token: string | null) => {
-    setTurnstileToken(token);
-  }, []);
-
-  useEffect(() => {
-    if (state.status === "error") {
-      setTurnstileToken(null);
-      setTurnstileResetKey((key) => key + 1);
-    }
-  }, [state]);
 
   function handleChange(index: number, value: string) {
     const newOtp = [...otp];
@@ -83,17 +66,13 @@ export function VerifyEmailForm({ locale, email }: { locale: string; email: stri
       const response = await fetch(`/api/auth/resend-otp`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, locale, turnstile_token: turnstileToken ?? "" }),
+        body: JSON.stringify({ email, locale }),
       });
       const data = await response.json();
       if (!response.ok) {
         setResendError(data.error ?? "Failed to resend code");
-        setTurnstileToken(null);
-        setTurnstileResetKey((key) => key + 1);
         return;
       }
-      setTurnstileToken(null);
-      setTurnstileResetKey((key) => key + 1);
       setResendCooldown(60);
       const interval = setInterval(() => {
         setResendCooldown((prev) => {
@@ -138,7 +117,6 @@ export function VerifyEmailForm({ locale, email }: { locale: string; email: stri
       <input type="hidden" name="locale" value={locale} />
       <input type="hidden" name="email" value={email} />
       <input type="hidden" name="token" value={tokenValue} />
-      <input type="hidden" name="turnstile_token" value={turnstileToken ?? ""} />
 
       <div className="flex gap-2" role="group" aria-label={t("otpLabel")}>
         {Array.from({ length: OTP_LENGTH }, (_, i) => (
@@ -162,23 +140,15 @@ export function VerifyEmailForm({ locale, email }: { locale: string; email: stri
         ))}
       </div>
 
-      {/* Cloudflare Turnstile CAPTCHA: renders nothing when no site key is configured. */}
-      <TurnstileWidget onVerify={handleTurnstileVerify} resetKey={turnstileResetKey} />
-
       {state.status === "error" ? <Alert>{state.error}</Alert> : null}
 
-      <SubmitButton
-        idle={t("verify")}
-        pendingLabel={t("verifying")}
-        className="w-full"
-        disabled={tokenValue.length < 6 || (captchaRequired && !turnstileToken)}
-      />
+      <SubmitButton idle={t("verify")} pendingLabel={t("verifying")} className="w-full" disabled={tokenValue.length < 6} />
 
       <div className="mt-4 text-center">
         <button
           type="button"
           onClick={handleResend}
-          disabled={resendCooldown > 0 || (captchaRequired && !turnstileToken)}
+          disabled={resendCooldown > 0}
           className="text-sm font-medium text-primary-600 hover:text-primary-500 dark:text-primary-400 disabled:text-[var(--ink-muted)] dark:disabled:text-[var(--ink-muted)]"
         >
           {resendCooldown > 0 ? t("resendCooldown", { seconds: resendCooldown }) : t("resendCode")}

@@ -1,12 +1,13 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { createClient } from "@/lib/supabase/server";
+import { rateLimitAsync } from "@/lib/rate-limit";
 import { toLocale } from "@/lib/locale";
 import { verifyOtpSchema } from "@/lib/validation";
 import type { VerifyOtpState } from "@/lib/types";
-import { verifyTurnstile } from "@/lib/turnstile";
 
 export async function verifyOtpAction(
   _previous: VerifyOtpState,
@@ -15,19 +16,18 @@ export async function verifyOtpAction(
   const locale = toLocale(formData.get("locale"));
   const t = await getTranslations({ locale, namespace: "auth" });
 
-  const turnstileResult = await verifyTurnstile(formData.get("turnstile_token") as string | null);
-  if (!turnstileResult.ok) {
-    return {
-      status: "error",
-      error:
-        turnstileResult.code === "not_configured"
-          ? t("errors.captchaNotConfigured")
-          : t("errors.turnstileFailed"),
-    };
+  // OTP verification is rate-limited instead of CAPTCHA-gated, so a blocked
+  // Cloudflare widget can never prevent a student from verifying their email.
+  const headerList = await headers();
+  const ip = (headerList.get("x-forwarded-for") ?? "local").split(",")[0]?.trim() || "local";
+  const rawEmail = String(formData.get("email") ?? "").trim().toLowerCase();
+  const limit = await rateLimitAsync(`verify:${ip}:${rawEmail}`, 10, 600_000);
+  if (!limit.ok) {
+    return { status: "error", error: t("tooManyAttempts") };
   }
 
   const parsed = verifyOtpSchema.safeParse({
-    email: String(formData.get("email") ?? ""),
+    email: rawEmail,
     token: String(formData.get("token") ?? ""),
   });
 

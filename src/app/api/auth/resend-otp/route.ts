@@ -1,37 +1,33 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getTranslations } from "next-intl/server";
+import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { rateLimitAsync } from "@/lib/rate-limit";
 import { toLocale } from "@/lib/locale";
-import { verifyTurnstile } from "@/lib/turnstile";
+
+const emailSchema = z.string().trim().email().max(254);
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { email, locale, turnstile_token } = body;
-    const localeStr = toLocale(locale);
+    const localeStr = toLocale(body?.locale);
     const t = await getTranslations({ locale: localeStr, namespace: "auth" });
 
-    const turnstileResult = await verifyTurnstile(
-      typeof turnstile_token === "string" ? turnstile_token : null,
-    );
-    if (!turnstileResult.ok) {
-      return NextResponse.json(
-        {
-          error:
-            turnstileResult.code === "not_configured"
-              ? t("errors.captchaNotConfigured")
-              : t("errors.turnstileFailed"),
-        },
-        { status: 400 },
-      );
-    }
-
-    if (!email || !email.includes("@")) {
+    const parsed = emailSchema.safeParse(body?.email);
+    if (!parsed.success) {
       return NextResponse.json({ error: "Invalid email" }, { status: 400 });
+    }
+    const email = parsed.data.toLowerCase();
+
+    // Rate-limited instead of CAPTCHA-gated so verification never depends on
+    // a third-party widget loading successfully on the student's device.
+    const ip = (request.headers.get("x-forwarded-for") ?? "local").split(",")[0]?.trim() || "local";
+    const limit = await rateLimitAsync(`resend:${ip}:${email}`, 5, 600_000);
+    if (!limit.ok) {
+      return NextResponse.json({ error: t("tooManyAttempts") }, { status: 429 });
     }
 
     const supabase = await createClient();
-
     const { error } = await supabase.auth.resend({
       type: "signup",
       email,
