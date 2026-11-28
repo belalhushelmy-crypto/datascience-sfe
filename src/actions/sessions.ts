@@ -23,6 +23,12 @@ async function isCurrentUserStaff(): Promise<boolean> {
   return profile?.role === "admin" || profile?.role === "teacher";
 }
 
+// HR records attendance but has no access to session creation/check-in codes.
+async function canRecordAttendance(): Promise<boolean> {
+  const profile = await getCurrentProfile();
+  return profile?.role === "admin" || profile?.role === "teacher" || profile?.role === "hr";
+}
+
 export async function createSessionAction(
   _previous: SessionFormState,
   formData: FormData,
@@ -215,7 +221,8 @@ export async function saveAttendanceAction(
   const locale = toLocale(formData.get("locale"));
   const t = await getTranslations({ locale, namespace: "admin.session" });
 
-  if (!(await isCurrentUserStaff())) {
+  const actor = await getCurrentProfile();
+  if (!actor || !(await canRecordAttendance())) {
     return { status: "error", error: t("errors.forbidden") };
   }
 
@@ -255,18 +262,32 @@ export async function saveAttendanceAction(
   }
 
   const ids = [...entries.keys()];
-  const { data: validStudents, error: studentsError } = await supabase
-    .from("profiles")
-    .select("id")
-    .eq("role", "student")
-    .in("id", ids);
+  let validIds: Set<string>;
 
-  if (studentsError) {
-    console.error("saveAttendanceAction lookup failed:", studentsError.message);
-    return { status: "error", error: t("errors.saveFailed") };
+  if (actor.role === "hr") {
+    // HR cannot read profiles (they contain emails); use the narrow staff RPC.
+    const { data: hrStudents, error: hrError } = await supabase.rpc("hr_find_students", {
+      p_ids: ids,
+      p_codes: null,
+    });
+    if (hrError) {
+      console.error("saveAttendanceAction HR lookup failed:", hrError.message);
+      return { status: "error", error: t("errors.saveFailed") };
+    }
+    validIds = new Set(((hrStudents ?? []) as Array<{ id: string }>).map((row) => row.id));
+  } else {
+    const { data: validStudents, error: studentsError } = await supabase
+      .from("profiles")
+      .select("id")
+      .eq("role", "student")
+      .in("id", ids);
+
+    if (studentsError) {
+      console.error("saveAttendanceAction lookup failed:", studentsError.message);
+      return { status: "error", error: t("errors.saveFailed") };
+    }
+    validIds = new Set((validStudents ?? []).map((row) => row.id));
   }
-
-  const validIds = new Set((validStudents ?? []).map((row) => row.id));
   const rows: Array<{
     session_id: string;
     student_id: string;
@@ -315,6 +336,7 @@ export async function saveAttendanceAction(
 
   revalidatePath(`/${locale}/admin/sessions/${sessionId.data}`);
   revalidatePath(`/${locale}/admin/sessions`);
+  revalidatePath(`/${locale}/hr/attendance`);
   revalidatePath(`/${locale}/dashboard`);
   revalidatePath(`/${locale}/attendance`);
 
