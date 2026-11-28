@@ -82,7 +82,6 @@ export function SiteHeader({ profile }: { profile: Profile }) {
                 { href: "/admin/points", label: t("points"), icon: Star },
               ]
             : [{ href: "/admin/analytics", label: t("analytics"), icon: BarChart3 }]),
-          { href: "/leaderboard", label: t("leaderboard"), icon: Trophy },
           { href: "/admin/announcements", label: t("announcements"), icon: BellRing },
           { href: "/admin/grading", label: t("ai"), icon: BrainCircuit },
         ]
