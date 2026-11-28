@@ -84,6 +84,8 @@
     "signingIn": "Signing in…",
     "invalidCredentials": "Incorrect username/email or password.",
     "tooManyAttempts": "Too many attempts. Wait a minute and try again.",
+    "tooManyAttemptsTenMinutes": "Too many attempts. Try again in 10 minutes.",
+    "tooManyAttemptsHour": "Too many attempts. Try again in an hour.",
     "accountIncomplete": "Your account is missing a profile. Ask your teacher to fix it, then sign in again.",
     "emailNotVerified": "Please verify your email before signing in. Check your inbox for a 8-digit code.",
     "footerNote": "Don't have an account? Create one.",

@@ -23,7 +23,7 @@ export async function verifyOtpAction(
   const rawEmail = String(formData.get("email") ?? "").trim().toLowerCase();
   const limit = await rateLimitAsync(`verify:${ip}:${rawEmail}`, 10, 600_000);
   if (!limit.ok) {
-    return { status: "error", error: t("tooManyAttempts") };
+    return { status: "error", error: t("tooManyAttemptsTenMinutes") };
   }
 
   const parsed = verifyOtpSchema.safeParse({
