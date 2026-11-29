@@ -49,17 +49,25 @@ Verified in the hosted DB: `profiles.email` backfilled, `handle_new_user`,
 `mark_attendance`, `student_points`, `admin_points_overview` all exist,
 `session-materials` bucket exists with 10 materials, 0 published notebooks.
 
-**Auth email delivery (verified 2026-11-29):** Supabase Auth SMTP uses Zoho
-Mail (`smtp.zoho.com:587`) with mailbox `datascience-sfe-otp@zohomail.com` and a
-Zoho application-specific password (stored in Supabase Auth config, not in the
-repo). Sender name is `Data Science`. A public mail-tester report scored the
-real auth email **10/10** with SPF/DKIM/DMARC aligned, so authentication is
-healthy. Gmail still puts these messages in Spam because it learned them as
-similar to earlier `gmail.com`-via-Mailjet messages (Gmail shows "similar to
-messages identified as spam in the past"); the user must mark old auth emails
-as *Not spam* / add the sender to contacts. Do not switch the From back to a
-`gmail.com` address. Brevo credentials failed and Resend's onboarding domain
-only mails the account owner. Do not rotate the Zoho app password without
+**Auth email delivery — OPEN (2026-11-29).** Configured sender name is
+`Data Science`; subject is `Your verification code`. Tested providers:
+- **Mailjet** (`in-v3.mailjet.com:587`, credentials in Supabase Auth config) —
+  currently configured, From `belalhushelmy@gmail.com`. SPF/DKIM alignment fails
+  for a `gmail.com` From through a third-party relay; Gmail keeps filing these
+  in Spam even after "Report not spam". Its shared `sendinblue.com` From is
+  accepted but requires validating an address we do not control (blocked after
+  3 days).
+- **Resend** — `onboarding@resend.dev` only mails the account owner; no verified
+  domain exists in the account.
+- **Zoho Mail** (`datascience-sfe-otp@zohomail.com`, app password in Supabase
+  config) — authentication was clean (mail-tester 10/10) but Zoho's policy
+  forbids automated/transactional mail and rate-limited the account
+  (`5.4.6 Unusual sending activity`); Zoho recommends ZeptoMail for OTP mail.
+
+Conclusion: a free, non-Google third-party SMTP cannot deliver OTP mail reliably
+without a domain the project controls. Next decision needed: use Gmail SMTP with
+an App Password (free, aligned), or buy a domain and verify it in a transactional
+provider (Resend/ZeptoMail). Do not rotate any provider credential without
 updating Supabase.
 
 ---
