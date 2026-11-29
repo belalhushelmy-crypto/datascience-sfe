@@ -113,11 +113,12 @@ Supabase**.
      and the `/verify-email` path (used by signup and OTP resend).
 7. For production, configure Cloudflare Turnstile keys (auth forms fail closed without
    them in production).
-8. Configure Supabase Auth → SMTP so OTP emails actually send. The deployed project
-   uses Mailjet with a verified sender address; if the SMTP credentials are invalid
-   or the provider account is not activated, Supabase returns *"Error sending
-   confirmation email"* and the app shows the generic *"try again"* signup error.
-   The sender address must be verified with the provider and able to reach students.
+8. Configure Supabase Auth → SMTP so OTP emails actually send. The sender address
+   must belong to a domain authenticated by the provider (SPF/DKIM/DMARC aligned);
+   do not send from a `gmail.com` address through a third-party SMTP relay — Gmail
+   and Yahoo will filter it. See `HANDOFF.md` for the currently deployed provider.
+   With bad SMTP credentials Supabase returns *"Error sending confirmation email"*
+   and the app shows the generic *"try again"* signup error.
 
 ### Seed data
 
