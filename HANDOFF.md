@@ -49,26 +49,17 @@ Verified in the hosted DB: `profiles.email` backfilled, `handle_new_user`,
 `mark_attendance`, `student_points`, `admin_points_overview` all exist,
 `session-materials` bucket exists with 10 materials, 0 published notebooks.
 
-**Auth email delivery — OPEN (2026-11-29).** Configured sender name is
-`Data Science`; subject is `Your verification code`. Tested providers:
-- **Mailjet** (`in-v3.mailjet.com:587`, credentials in Supabase Auth config) —
-  currently configured, From `belalhushelmy@gmail.com`. SPF/DKIM alignment fails
-  for a `gmail.com` From through a third-party relay; Gmail keeps filing these
-  in Spam even after "Report not spam". Its shared `sendinblue.com` From is
-  accepted but requires validating an address we do not control (blocked after
-  3 days).
-- **Resend** — `onboarding@resend.dev` only mails the account owner; no verified
-  domain exists in the account.
-- **Zoho Mail** (`datascience-sfe-otp@zohomail.com`, app password in Supabase
-  config) — authentication was clean (mail-tester 10/10) but Zoho's policy
-  forbids automated/transactional mail and rate-limited the account
-  (`5.4.6 Unusual sending activity`); Zoho recommends ZeptoMail for OTP mail.
-
-Conclusion: a free, non-Google third-party SMTP cannot deliver OTP mail reliably
-without a domain the project controls. Next decision needed: use Gmail SMTP with
-an App Password (free, aligned), or buy a domain and verify it in a transactional
-provider (Resend/ZeptoMail). Do not rotate any provider credential without
-updating Supabase.
+**Auth email delivery — RESOLVED (2026-11-29):** Supabase Auth SMTP uses
+**Gmail SMTP** (`smtp.gmail.com:587`, user `belalhushelmy@gmail.com`, App Password
+stored in Supabase Auth config only — never in the repo). Sender name is
+`Data Science`; confirmation subject is `Your verification code`. End-to-end
+verified: a real signup produced an email in the Gmail **Inbox** with the new
+English subject. Earlier attempts with Mailjet (third-party relay with a
+`gmail.com` From) always landed in Spam, Resend's onboarding domain only mails
+the account owner, and Zoho Mail forbids automated/transactional mail and
+rate-limited the account. Do not rotate the Gmail App Password without updating
+Supabase. If a custom domain is ever purchased, migrate to a transactional
+provider (Resend/ZeptoMail) with SPF/DKIM/DMARC on that domain.
 
 ---
 
