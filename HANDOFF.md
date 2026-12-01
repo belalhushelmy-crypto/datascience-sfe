@@ -188,8 +188,13 @@ tests/unit/                                csv-export, similarity
    `api_key:nvidia`). The stored key for the active provider is used before the
    environment keys, which remain as fallback. The model catalog is scoped per
    provider (`grading_models.catalog_source`) so switching never shows the
-   previous provider's models. NVIDIA NIM models are treated as free for the
-   paid-model gate because NVIDIA bills account credits rather than per token.
+   previous provider's models. Switching to NVIDIA seeds
+   `nvidia/nemotron-3-ultra-550b-a55b` as the preferred model; Kilo keeps its
+   auto-router first in `auto_free`, and the preferred model is honoured when
+   the provider has no auto-router. The catalog read only returns currently
+   available rows, so stale entries do not inflate the model count. NVIDIA NIM
+   models are treated as free for the paid-model gate because NVIDIA bills
+   account credits rather than per token.
 6. **Storage**: text submissions have `file_path = NULL`; only file uploads get
    signed URLs. Materials bucket is private, 50 MB, paths `<session_id>/<file>`.
 7. **Notebooks are never auto-published.** Publishing to the public GitHub repo
