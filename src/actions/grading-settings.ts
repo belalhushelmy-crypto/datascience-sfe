@@ -5,10 +5,9 @@ import { getTranslations } from "next-intl/server";
 import { getCurrentProfile } from "@/lib/auth";
 import { toLocale } from "@/lib/locale";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { setStoredAiApiKey, setStoredProviderConfig } from "@/lib/grading/api-key";
+import { setStoredAiApiKey, setStoredProviderConfig, getStoredProviderConfig } from "@/lib/grading/api-key";
 import {
   ensureModelCatalog,
-  getGradingSettings,
   invalidateModelCatalogCache,
 } from "@/lib/grading/catalog";
 import { isProviderId, providerPreset } from "@/lib/grading/providers";
@@ -181,6 +180,8 @@ export async function saveAiProviderAction(
     }
   }
 
+  const previous = await getStoredProviderConfig();
+
   try {
     await setStoredProviderConfig(provider, baseUrl, profile.id);
     if (clear) {
@@ -198,46 +199,21 @@ export async function saveAiProviderAction(
 
   invalidateModelCatalogCache();
 
-  // Refresh from the new provider and drop a preferred model that no longer exists.
-  let modelCount = 0;
-  try {
-    const models = await ensureModelCatalog(true);
-    modelCount = models.length;
-    const settings = await getGradingSettings();
-    if (
-      settings.preferredModel &&
-      !models.some((model) => model.id === settings.preferredModel)
-    ) {
-      await createAdminClient()
-        .from("grading_settings")
-        .update({ preferred_model: null })
-        .eq("id", 1);
-    }
-  } catch (error) {
-    console.error(
-      "saveAiProviderAction catalog refresh failed:",
-      error instanceof Error ? error.message : error,
-    );
+  // A model id belongs to the previous provider; clear it on a switch.
+  if (previous.provider !== provider) {
+    await createAdminClient()
+      .from("grading_settings")
+      .update({ preferred_model: null })
+      .eq("id", 1);
   }
 
-  revalidatePath(`/${locale}/admin/grading`);
+  // The client refreshes the page so the slow catalog fetch never blocks this
+  // action response (which used to leave the save button stuck on slow providers).
   revalidatePath(`/${locale}/admin/assignments`);
-
-  if (modelCount === 0) {
-    return {
-      status: "success",
-      message: t("providerSavedNoModels", { provider: providerPreset(provider).label }),
-      provider,
-      baseUrl,
-    };
-  }
 
   return {
     status: "success",
-    message: t("providerSaved", {
-      provider: providerPreset(provider).label,
-      count: modelCount,
-    }),
+    message: t("providerSaved", { provider: providerPreset(provider).label }),
     provider,
     baseUrl,
   };

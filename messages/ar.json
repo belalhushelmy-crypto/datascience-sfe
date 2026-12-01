@@ -965,7 +965,7 @@
       "clearApiKey": "إزالة المفتاح المحفوظ",
       "saveProvider": "حفظ المزوّد",
       "savingApiKey": "جارٍ الحفظ…",
-      "providerSaved": "تم حفظ {provider}. تم تحميل {count} نموذجاً.",
+      "providerSaved": "تم حفظ {provider}. جارٍ تحميل النماذج…",
       "providerSavedNoModels": "تم حفظ {provider} لكن لم يتم العثور على نماذج. تحقق من العنوان والمفتاح ثم حدّث الفهرس.",
       "filterProvider": "تصفية النماذج حسب المزوّد",
       "allProviders": "كل المزوّدين",

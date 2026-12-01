@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {
   refreshGradingModelsAction,
@@ -53,6 +54,7 @@ export function GradingSettingsForm({
   initialBaseUrl?: string;
 }) {
   const t = useTranslations("admin.grading");
+  const router = useRouter();
   const [mode, setMode] = useState(initialMode);
   const [allowPaid, setAllowPaid] = useState(initialAllowPaid);
   const [preferred, setPreferred] = useState(initialPreferred ?? "");
@@ -79,8 +81,9 @@ export function GradingSettingsForm({
           keyState.baseUrl ?? providerPreset(keyState.provider).baseUrl,
         );
       }
+      router.refresh();
     }
-  }, [keyState]);
+  }, [keyState, router]);
 
   const freeModels = useMemo(
     () => models.filter((model) => model.isFree).sort((a, b) => a.id.localeCompare(b.id)),
