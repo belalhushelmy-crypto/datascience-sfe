@@ -965,7 +965,7 @@
       "clearApiKey": "Remove the stored key",
       "saveProvider": "Save provider",
       "savingApiKey": "Saving…",
-      "providerSaved": "Saved {provider}. Loading its models…",
+      "providerSaved": "Saved {provider}.",
       "providerSavedCount": "Saved {provider}. Loaded {count} models.",
       "providerSavedNoModels": "Saved {provider}, but no models were found. Check the base URL and API key, then refresh the catalog.",
       "filterProvider": "Filter models by provider",
