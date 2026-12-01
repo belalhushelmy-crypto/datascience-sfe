@@ -24,6 +24,7 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
     label: "Kilo Gateway",
     baseUrl: "",
     hintKey: "providerKiloHint",
+    defaultModel: "kilo-auto/free",
   },
   {
     id: "nvidia",
