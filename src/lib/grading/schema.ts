@@ -128,7 +128,10 @@ export function normalizeGradingResponse(
     Math.min(maxScore, Math.round(raw.score * 10) / 10),
   );
   const feedbackEn = raw.feedback_en.trim().slice(0, 4000);
-  const feedbackAr = (raw.feedback_ar ?? feedbackEn).trim().slice(0, 4000) || feedbackEn;
+  // feedback_ar must stay Arabic (simple Egyptian); never backfill it with the
+  // English feedback. If the model omitted it, leave it empty rather than
+  // putting English in the Arabic field.
+  const feedbackAr = (raw.feedback_ar ?? "").trim().slice(0, 4000);
 
   return {
     score: Number.isFinite(score) ? score : 0,

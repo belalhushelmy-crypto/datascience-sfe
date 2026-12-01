@@ -73,7 +73,8 @@ const RESPONSE_SCHEMA = {
     },
     feedback_ar: {
       type: "STRING",
-      description: "The same feedback written in Arabic.",
+      description:
+        "The same feedback written in simple Egyptian Arabic (Masri / العامية المصرية البسيطة), not Modern Standard Arabic.",
     },
     issues: {
       type: "ARRAY",

@@ -37,7 +37,7 @@ export function mockGrade(input: GradingInput): GradingResponse {
   return {
     score,
     feedback_en: `Mock Python structural grade: ${issues.length === 1 ? "all checks passed" : "review the listed issues"}.`,
-    feedback_ar: `تقييم تجريبي لهيكل كود Python: ${issues.length === 1 ? "اجتاز كل الفحوص" : "راجع الملاحظات المدرجة"}.`,
+    feedback_ar: `تقييم تجريبي لشكل كود Python: ${issues.length === 1 ? "كل الفحوص نجحت" : "راجع الملاحظات اللي طلعت"}.`,
     issues: issues.slice(0, 6),
     rubric_scores: [],
   };
