@@ -154,7 +154,10 @@ npm run dev
 
 Open <http://localhost:3000> → redirected to `/en` (or `/ar` if that locale was chosen).
 Grading needs either an `AI_API_KEY` or `AI_MOCK=1` in development; without either,
-grade manually from the review page.
+grade manually from the review page. In production an admin can instead pick a
+provider and store its key from **AI → AI provider** (Kilo, OpenRouter, Groq,
+OpenAI, DeepSeek, Mistral, Gemini, Together, or any OpenAI-compatible URL); the
+stored key is used before the environment keys.
 
 Useful commands:
 
@@ -286,9 +289,9 @@ Notes:
 | `NEXT_PUBLIC_SUPABASE_URL`      | client + server        | Supabase project URL                                 |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | client + server        | Public key, RLS enforced                             |
 | `SUPABASE_SERVICE_ROLE_KEY`     | **server only**        | Admin user creation/reset; bypasses RLS              |
-| `AI_API_KEY_2`                  | **server only**        | Preferred AI key; takes precedence when set           |
-| `AI_API_KEY`                    | **server only**        | Original AI key; used as fallback if `AI_API_KEY_2` fails |
-| `AI_BASE_URL`                   | **server only**        | OpenAI-compatible base URL, default `https://ai-gateway.kilo.ai/api/v1` |
+| `AI_API_KEY_2`                  | **server only**        | Preferred environment AI key                         |
+| `AI_API_KEY`                    | **server only**        | Fallback environment AI key                          |
+| `AI_BASE_URL`                   | **server only**        | Default OpenAI-compatible base URL, `https://ai-gateway.kilo.ai/api/v1` |
 | `AI_MODEL`                      | **server only**        | Default model id, `kilo-auto/free`                   |
 | `AI_MOCK`                       | development only       | `1` = deterministic fake grader when no key is set   |
 | `CRON_SECRET`                   | **server only**        | Bearer token required by `/api/cron/grading`         |

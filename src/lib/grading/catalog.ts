@@ -1,18 +1,27 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getStoredProviderConfig, type StoredProviderConfig } from "./api-key";
 import {
   parseKiloCatalog,
+  parseOpenAICatalog,
   type CatalogModel,
 } from "./catalog-core";
 import type { GradingMode } from "./fallback-core";
+import { catalogSourceFor } from "./providers";
 
 export const DEFAULT_MODELS_URL = "https://ai-gateway.kilo.ai/api/v1/models";
+const DEFAULT_BASE_URL = "https://ai-gateway.kilo.ai/api/v1";
 const CATALOG_TTL_MS = 15 * 60_000;
 const MEMORY_TTL_MS = 60_000;
 const FETCH_TIMEOUT_MS = 12_000;
 const CHUNK_SIZE = 150;
 
-let memoryCache: { at: number; models: CatalogModel[] } | null = null;
+let memoryCache: { source: string; at: number; models: CatalogModel[] } | null = null;
+
+/** Drop the in-process catalog cache after the provider changes. */
+export function invalidateModelCatalogCache(): void {
+  memoryCache = null;
+}
 
 export type GradingSettings = {
   mode: GradingMode;
@@ -79,12 +88,13 @@ function fromRow(row: ModelRow): CatalogModel {
   };
 }
 
-function toRow(model: CatalogModel, nowIso: string) {
+function toRow(model: CatalogModel, nowIso: string, source: string) {
   return {
     id: model.id,
     display_name: model.displayName,
     provider: model.provider,
     is_free: model.isFree,
+    catalog_source: source,
     supports_json_mode: model.supportsJsonMode,
     supports_structured: model.supportsStructured,
     output_modalities: model.outputModalities,
@@ -99,10 +109,27 @@ function toRow(model: CatalogModel, nowIso: string) {
   };
 }
 
-async function fetchCatalog(): Promise<CatalogModel[]> {
-  const response = await fetch(modelsEndpoint(), {
+async function fetchCatalog(config: StoredProviderConfig): Promise<CatalogModel[]> {
+  const isKilo = config.provider === "kilo" || !config.provider;
+  const baseUrl = isKilo
+    ? (process.env.AI_BASE_URL ?? DEFAULT_BASE_URL).trim() || DEFAULT_BASE_URL
+    : (config.baseUrl ?? "").trim();
+  if (!isKilo && !baseUrl) {
+    throw new Error("No base URL is configured for this provider.");
+  }
+  const endpoint = isKilo
+    ? (process.env.AI_MODELS_URL ?? "").trim() || DEFAULT_MODELS_URL
+    : `${baseUrl.replace(/\/$/, "")}/models`;
+  const headers: Record<string, string> = { accept: "application/json" };
+  const apiKey =
+    config.apiKey ||
+    (process.env.AI_API_KEY_2 ?? "").trim() ||
+    (process.env.AI_API_KEY ?? "").trim();
+  if (!isKilo && apiKey) headers.authorization = `Bearer ${apiKey}`;
+
+  const response = await fetch(endpoint, {
     method: "GET",
-    headers: { accept: "application/json" },
+    headers,
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     cache: "no-store",
   });
@@ -112,7 +139,7 @@ async function fetchCatalog(): Promise<CatalogModel[]> {
   }
 
   const payload: unknown = await response.json();
-  const models = parseKiloCatalog(payload);
+  const models = isKilo ? parseKiloCatalog(payload) : parseOpenAICatalog(payload);
   if (models.length === 0) {
     throw new Error("Model catalog did not contain any text models.");
   }
@@ -122,9 +149,10 @@ async function fetchCatalog(): Promise<CatalogModel[]> {
 async function persistCatalog(
   admin: ReturnType<typeof createAdminClient>,
   models: CatalogModel[],
+  source: string,
 ): Promise<void> {
   const nowIso = new Date().toISOString();
-  const rows = models.map((model) => toRow(model, nowIso));
+  const rows = models.map((model) => toRow(model, nowIso, source));
 
   for (let start = 0; start < rows.length; start += CHUNK_SIZE) {
     const chunk = rows.slice(start, start + CHUNK_SIZE);
@@ -134,21 +162,24 @@ async function persistCatalog(
     if (error) throw error;
   }
 
-  // Anything not seen in this refresh is no longer offered by Kilo.
+  // Anything not seen in this refresh is no longer offered by this provider.
   await admin
     .from("grading_models")
     .update({ available: false })
+    .eq("catalog_source", source)
     .lt("last_seen_at", nowIso);
 }
 
 async function readCatalog(
   admin: ReturnType<typeof createAdminClient>,
+  source: string,
 ): Promise<CatalogModel[]> {
   const { data, error } = await admin
     .from("grading_models")
     .select(
       "id, display_name, provider, is_free, supports_json_mode, supports_structured, output_modalities, context_length, max_completion_tokens, pricing_prompt, pricing_completion, pricing_request, available",
     )
+    .eq("catalog_source", source)
     .order("is_free", { ascending: false })
     .order("display_name", { ascending: true })
     .returns<ModelRow[]>();
@@ -163,7 +194,15 @@ async function readCatalog(
  */
 export async function ensureModelCatalog(force = false): Promise<CatalogModel[]> {
   const now = Date.now();
-  if (!force && memoryCache && now - memoryCache.at < MEMORY_TTL_MS) {
+  const stored = await getStoredProviderConfig();
+  const source = catalogSourceFor(stored.provider);
+
+  if (
+    !force &&
+    memoryCache &&
+    memoryCache.source === source &&
+    now - memoryCache.at < MEMORY_TTL_MS
+  ) {
     return memoryCache.models;
   }
 
@@ -173,6 +212,7 @@ export async function ensureModelCatalog(force = false): Promise<CatalogModel[]>
   const latest = await admin
     .from("grading_models")
     .select("updated_at")
+    .eq("catalog_source", source)
     .order("updated_at", { ascending: false })
     .limit(1)
     .maybeSingle<{ updated_at: string }>();
@@ -187,29 +227,29 @@ export async function ensureModelCatalog(force = false): Promise<CatalogModel[]>
 
   if (stale) {
     try {
-      const fresh = await fetchCatalog();
-      await persistCatalog(admin, fresh);
-      memoryCache = { at: now, models: fresh };
+      const fresh = await fetchCatalog(stored);
+      await persistCatalog(admin, fresh, source);
+      memoryCache = { source, at: now, models: fresh };
       return fresh;
     } catch (error) {
       console.error(
         "[grading catalog] refresh failed:",
         error instanceof Error ? error.message : error,
       );
-      if (memoryCache) return memoryCache.models;
+      if (memoryCache && memoryCache.source === source) return memoryCache.models;
     }
   }
 
   try {
-    const models = await readCatalog(admin);
-    memoryCache = { at: now, models };
+    const models = await readCatalog(admin, source);
+    memoryCache = { source, at: now, models };
     return models;
   } catch (error) {
     console.error(
       "[grading catalog] read failed:",
       error instanceof Error ? error.message : error,
     );
-    return memoryCache?.models ?? [];
+    return memoryCache?.source === source ? memoryCache.models : [];
   }
 }
 
@@ -268,9 +308,12 @@ export async function getModelStateMap(): Promise<Record<string, ModelState>> {
 
 export async function getCatalogUpdatedAt(): Promise<string | null> {
   const admin = createAdminClient();
+  const stored = await getStoredProviderConfig();
+  const source = catalogSourceFor(stored.provider);
   const { data } = await admin
     .from("grading_models")
     .select("updated_at")
+    .eq("catalog_source", source)
     .order("updated_at", { ascending: false })
     .limit(1)
     .maybeSingle<{ updated_at: string }>();

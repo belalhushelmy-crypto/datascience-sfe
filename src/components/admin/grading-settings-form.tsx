@@ -4,12 +4,13 @@ import { useActionState, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
   refreshGradingModelsAction,
-  saveAiApiKeyAction,
+  saveAiProviderAction,
   saveGradingSettingsAction,
 } from "@/actions/grading-settings";
 import type { GradingSettingsState } from "@/lib/types";
 import type { CatalogModel } from "@/lib/grading/catalog-core";
 import type { ModelState } from "@/lib/grading/catalog";
+import { PROVIDER_PRESETS, providerPreset } from "@/lib/grading/providers";
 import { Alert, buttonPrimary, buttonSecondary, Card, CardHeader, inputClass, labelClass } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 
@@ -35,6 +36,8 @@ export function GradingSettingsForm({
   states,
   catalogUpdatedAt,
   hasStoredKey = false,
+  initialProvider = "kilo",
+  initialBaseUrl = "",
 }: {
   locale: string;
   isAdmin: boolean;
@@ -46,14 +49,21 @@ export function GradingSettingsForm({
   states: Record<string, ModelState>;
   catalogUpdatedAt: string | null;
   hasStoredKey?: boolean;
+  initialProvider?: string;
+  initialBaseUrl?: string;
 }) {
   const t = useTranslations("admin.grading");
   const [mode, setMode] = useState(initialMode);
   const [allowPaid, setAllowPaid] = useState(initialAllowPaid);
   const [preferred, setPreferred] = useState(initialPreferred ?? "");
+  const [provider, setProvider] = useState(initialProvider);
+  const [baseUrl, setBaseUrl] = useState(
+    initialBaseUrl || providerPreset(initialProvider).baseUrl,
+  );
+  const [providerFilter, setProviderFilter] = useState("all");
   const [state, formAction, pending] = useActionState(saveGradingSettingsAction, initial);
   const [refreshState, refreshAction, refreshPending] = useActionState(refreshGradingModelsAction, initial);
-  const [keyState, keyAction] = useActionState(saveAiApiKeyAction, initial);
+  const [keyState, keyAction] = useActionState(saveAiProviderAction, initial);
 
   const freeModels = useMemo(
     () => models.filter((model) => model.isFree).sort((a, b) => a.id.localeCompare(b.id)),
@@ -62,6 +72,24 @@ export function GradingSettingsForm({
   const paidModels = useMemo(
     () => models.filter((model) => !model.isFree).sort((a, b) => a.id.localeCompare(b.id)),
     [models],
+  );
+  const modelProviders = useMemo(
+    () => Array.from(new Set(models.map((model) => model.provider))).sort(),
+    [models],
+  );
+  const visibleFree = useMemo(
+    () =>
+      freeModels.filter(
+        (model) => providerFilter === "all" || model.provider === providerFilter,
+      ),
+    [freeModels, providerFilter],
+  );
+  const visiblePaid = useMemo(
+    () =>
+      paidModels.filter(
+        (model) => providerFilter === "all" || model.provider === providerFilter,
+      ),
+    [paidModels, providerFilter],
   );
 
   const selectedModel = models.find((model) => model.id === preferred) ?? null;
@@ -114,6 +142,34 @@ export function GradingSettingsForm({
             </label>
           ) : null}
 
+          {modelProviders.length > 1 ? (
+            <div>
+              <label htmlFor="model_provider_filter" className={labelClass}>
+                {t("filterProvider")}
+              </label>
+              <select
+                id="model_provider_filter"
+                value={providerFilter}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  setProviderFilter(next);
+                  if (next !== "all" && preferred) {
+                    const current = models.find((model) => model.id === preferred);
+                    if (current && current.provider !== next) setPreferred("");
+                  }
+                }}
+                className={inputClass}
+              >
+                <option value="all">{t("allProviders")}</option>
+                {modelProviders.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
+
           <div>
             <label htmlFor="preferred_model" className={labelClass}>
               {t("preferredModel")}
@@ -127,7 +183,7 @@ export function GradingSettingsForm({
             >
               <option value="">{t("none")}</option>
               <optgroup label={t("freeModels")}>
-                {freeModels.map((model) => (
+                {visibleFree.map((model) => (
                   <option key={model.id} value={model.id}>
                     {model.displayName} — {model.provider} — {cooldownText(states[model.id])}
                   </option>
@@ -135,7 +191,7 @@ export function GradingSettingsForm({
               </optgroup>
               {isAdmin ? (
                 <optgroup label={t("paidModels")}>
-                  {paidModels.map((model) => (
+                  {visiblePaid.map((model) => (
                     <option key={model.id} value={model.id} disabled={!allowPaid}>
                       {model.displayName} — {model.provider} — ${(model.pricingPrompt ?? 0) * 1_000_000}
                       /1M · ${(model.pricingCompletion ?? 0) * 1_000_000}
@@ -146,6 +202,11 @@ export function GradingSettingsForm({
               ) : null}
             </select>
             <p className="mt-1 text-xs text-[var(--ink-muted)]">{t("preferredModelHint")}</p>
+            {visibleFree.length === 0 && visiblePaid.length > 0 ? (
+              <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">
+                {t("noFreeModels")}
+              </p>
+            ) : null}
           </div>
 
           <div>
@@ -188,12 +249,56 @@ export function GradingSettingsForm({
 
       {isAdmin ? (
         <Card>
-          <CardHeader title={t("apiKeyTitle")} description={t("apiKeyHint")} />
+          <CardHeader title={t("providerTitle")} description={t("providerHint")} />
           <form action={keyAction} className="space-y-4 p-5">
             <input type="hidden" name="locale" value={locale} />
-            <p className="text-xs text-[var(--ink-muted)]">
-              {hasStoredKey ? t("apiKeyConfigured") : t("apiKeyMissing")}
-            </p>
+
+            <div>
+              <label htmlFor="ai-provider" className={labelClass}>
+                {t("providerLabel")}
+              </label>
+              <select
+                id="ai-provider"
+                name="provider"
+                value={provider}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  setProvider(next);
+                  setBaseUrl(providerPreset(next).baseUrl);
+                }}
+                className={inputClass}
+              >
+                {PROVIDER_PRESETS.map((preset) => (
+                  <option key={preset.id} value={preset.id}>
+                    {preset.label}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1 text-xs text-[var(--ink-muted)]">
+                {t(providerPreset(provider).hintKey)}
+              </p>
+            </div>
+
+            {provider !== "kilo" ? (
+              <div>
+                <label htmlFor="ai-base-url" className={labelClass}>
+                  {t("providerBaseUrl")}
+                </label>
+                <input
+                  id="ai-base-url"
+                  name="base_url"
+                  type="url"
+                  value={baseUrl}
+                  onChange={(event) => setBaseUrl(event.target.value)}
+                  placeholder="https://api.example.com/v1"
+                  className={inputClass}
+                />
+                <p className="mt-1 text-xs text-[var(--ink-muted)]">
+                  {t("providerBaseUrlHint")}
+                </p>
+              </div>
+            ) : null}
+
             <div>
               <label htmlFor="ai-api-key" className={labelClass}>
                 {t("apiKeyLabel")}
@@ -204,17 +309,21 @@ export function GradingSettingsForm({
                 type="password"
                 autoComplete="off"
                 maxLength={500}
-                placeholder={t("apiKeyPlaceholder")}
+                placeholder={hasStoredKey ? t("apiKeyPlaceholderKeep") : t("apiKeyPlaceholder")}
                 className={inputClass}
               />
+              <p className="mt-1 text-xs text-[var(--ink-muted)]">
+                {hasStoredKey ? t("apiKeyConfigured") : t("apiKeyMissing")}
+              </p>
             </div>
+
             <label className="flex items-center gap-2 text-xs text-[var(--ink-soft)]">
               <input type="checkbox" name="clear_api_key" />
               {t("clearApiKey")}
             </label>
             {keyState.status === "error" ? <Alert>{keyState.error}</Alert> : null}
             {keyState.status === "success" ? <Alert tone="success">{keyState.message}</Alert> : null}
-            <SubmitButton idle={t("saveApiKey")} pendingLabel={t("savingApiKey")} />
+            <SubmitButton idle={t("saveProvider")} pendingLabel={t("savingApiKey")} />
           </form>
         </Card>
       ) : null}

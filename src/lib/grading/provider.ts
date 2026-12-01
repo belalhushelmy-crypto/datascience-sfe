@@ -6,7 +6,7 @@ import {
   type GradingResponse,
 } from "./schema";
 import { buildSystemPrompt, buildUserPrompt } from "./prompt";
-import { getStoredAiApiKey } from "./api-key";
+import { getStoredAiApiKey, getStoredProviderConfig } from "./api-key";
 import { GradingError, classifyHttpFailure } from "./errors";
 import type { PlanModel } from "./fallback-core";
 
@@ -212,12 +212,21 @@ export async function callModel(
   }
 
   const config = providerConfig();
-  if (!config.apiKey) {
+  const stored = await getStoredProviderConfig();
+  const keys = [stored.apiKey, config.apiKey, ...config.fallbackKeys].filter(
+    (key): key is string => Boolean(key),
+  );
+  const activeBaseUrl =
+    stored.provider !== "kilo" && stored.baseUrl
+      ? stored.baseUrl
+      : config.baseUrl;
+
+  if (keys.length === 0) {
     throw new GradingError("config", "No AI API key is configured.", {
       fatal: true,
     });
   }
-  if (!config.baseUrl) {
+  if (!activeBaseUrl) {
     throw new GradingError("config", "AI_BASE_URL is not configured.", {
       fatal: true,
     });
@@ -246,12 +255,8 @@ export async function callModel(
     body.response_format = { type: "json_object" };
   }
 
-  const url = `${config.baseUrl.replace(/\/$/, "")}/chat/completions`;
+  const url = `${activeBaseUrl.replace(/\/$/, "")}/chat/completions`;
 
-  const storedKey = await getStoredAiApiKey();
-  const keys = [storedKey, config.apiKey, ...config.fallbackKeys].filter(
-    (key): key is string => Boolean(key),
-  );
   let response: Response | null = null;
   let lastError: GradingError | null = null;
 

@@ -182,8 +182,11 @@ tests/unit/                                csv-export, similarity
 5. **AI grading**: OpenAI-compatible, server-only, structured JSON re-validated
    with zod, score clamped to `0..max_score`, durable `grading_jobs` queue plus
    `/api/cron/grading` (Bearer `CRON_SECRET`, daily 03:00 via `vercel.json`).
-   `AI_API_KEY_2` takes precedence over `AI_API_KEY`, which stays as automatic
-   fallback when the preferred key fails.
+   The admin-only **AI provider** card stores the selected provider, its base
+   URL and an encrypted key (`ai_provider_settings`); that key is used before
+   the environment keys, which remain as fallback. The model catalog is scoped
+   per provider (`grading_models.catalog_source`) so switching never shows the
+   previous provider's models.
 6. **Storage**: text submissions have `file_path = NULL`; only file uploads get
    signed URLs. Materials bucket is private, 50 MB, paths `<session_id>/<file>`.
 7. **Notebooks are never auto-published.** Publishing to the public GitHub repo

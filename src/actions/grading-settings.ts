@@ -5,8 +5,13 @@ import { getTranslations } from "next-intl/server";
 import { getCurrentProfile } from "@/lib/auth";
 import { toLocale } from "@/lib/locale";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { setStoredAiApiKey } from "@/lib/grading/api-key";
-import { ensureModelCatalog, getGradingSettings } from "@/lib/grading/catalog";
+import { setStoredAiApiKey, setStoredProviderConfig } from "@/lib/grading/api-key";
+import {
+  ensureModelCatalog,
+  getGradingSettings,
+  invalidateModelCatalogCache,
+} from "@/lib/grading/catalog";
+import { isProviderId, providerPreset } from "@/lib/grading/providers";
 import type { GradingMode } from "@/lib/grading/fallback-core";
 import type { GradingSettingsState } from "@/lib/types";
 
@@ -132,8 +137,8 @@ export async function refreshGradingModelsAction(
   }
 }
 
-/** Admin-only: store an encrypted AI key that takes precedence over env keys. */
-export async function saveAiApiKeyAction(
+/** Admin-only: choose the provider and store its key/base URL. */
+export async function saveAiProviderAction(
   _previous: GradingSettingsState,
   formData: FormData,
 ): Promise<GradingSettingsState> {
@@ -144,24 +149,92 @@ export async function saveAiApiKeyAction(
     return { status: "error", error: t("errors.forbidden") };
   }
 
+  const provider = String(formData.get("provider") ?? "kilo").trim();
+  if (!isProviderId(provider)) {
+    return { status: "error", error: t("errors.invalid") };
+  }
+
+  let baseUrl: string | null = null;
+  if (provider !== "kilo") {
+    const rawBase = String(formData.get("base_url") ?? "").trim();
+    if (!rawBase) {
+      return { status: "error", error: t("errors.baseUrlRequired") };
+    }
+    try {
+      const parsed = new URL(rawBase);
+      const isLocal =
+        parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1";
+      if (parsed.protocol !== "https:" && !(isLocal && parsed.protocol === "http:")) {
+        return { status: "error", error: t("errors.baseUrlInvalid") };
+      }
+      baseUrl = rawBase.replace(/\/+$/, "");
+    } catch {
+      return { status: "error", error: t("errors.baseUrlInvalid") };
+    }
+  }
+
   const clear = formData.get("clear_api_key") === "on";
   const raw = String(formData.get("api_key") ?? "").trim();
-  if (!clear) {
-    if (!raw || raw.length < 8 || raw.length > 500 || /\s/.test(raw)) {
+  if (!clear && raw) {
+    if (raw.length < 8 || raw.length > 500 || /\s/.test(raw)) {
       return { status: "error", error: t("errors.invalid") };
     }
   }
 
   try {
-    await setStoredAiApiKey(clear ? null : raw, profile.id);
+    await setStoredProviderConfig(provider, baseUrl, profile.id);
+    if (clear) {
+      await setStoredAiApiKey(null, profile.id);
+    } else if (raw) {
+      await setStoredAiApiKey(raw, profile.id);
+    }
   } catch (error) {
-    console.error("saveAiApiKeyAction failed:", error instanceof Error ? error.message : error);
+    console.error(
+      "saveAiProviderAction failed:",
+      error instanceof Error ? error.message : error,
+    );
     return { status: "error", error: t("errors.saveFailed") };
   }
 
+  invalidateModelCatalogCache();
+
+  // Refresh from the new provider and drop a preferred model that no longer exists.
+  let modelCount = 0;
+  try {
+    const models = await ensureModelCatalog(true);
+    modelCount = models.length;
+    const settings = await getGradingSettings();
+    if (
+      settings.preferredModel &&
+      !models.some((model) => model.id === settings.preferredModel)
+    ) {
+      await createAdminClient()
+        .from("grading_settings")
+        .update({ preferred_model: null })
+        .eq("id", 1);
+    }
+  } catch (error) {
+    console.error(
+      "saveAiProviderAction catalog refresh failed:",
+      error instanceof Error ? error.message : error,
+    );
+  }
+
   revalidatePath(`/${locale}/admin/grading`);
+  revalidatePath(`/${locale}/admin/assignments`);
+
+  if (modelCount === 0) {
+    return {
+      status: "success",
+      message: t("providerSavedNoModels", { provider: providerPreset(provider).label }),
+    };
+  }
+
   return {
     status: "success",
-    message: clear ? t("apiKeyCleared") : t("apiKeySaved"),
+    message: t("providerSaved", {
+      provider: providerPreset(provider).label,
+      count: modelCount,
+    }),
   };
 }

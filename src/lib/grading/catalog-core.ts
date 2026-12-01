@@ -109,3 +109,51 @@ export function parseKiloCatalog(payload: unknown): CatalogModel[] {
 
   return models;
 }
+
+/** Generic OpenAI-compatible `/models` response used by non-Kilo providers. */
+export function parseOpenAICatalog(payload: unknown): CatalogModel[] {
+  const root = asRecord(payload);
+  const rows = Array.isArray(payload)
+    ? payload
+    : Array.isArray(root?.data)
+      ? root.data
+      : Array.isArray(root?.models)
+        ? root.models
+        : [];
+  const models: CatalogModel[] = [];
+
+  for (const raw of rows) {
+    const row = asRecord(raw);
+    if (!row) continue;
+    const id = typeof row.id === "string" ? row.id.trim() : "";
+    if (!id) continue;
+    // Skip generators/embeddings; everything else is assumed to be a chat model.
+    if (/embed|whisper|tts|dall-e|stable-diffusion|sdxl|flux|imagen|rerank|moderation|guard|clip|ocr|transcribe/i.test(id)) {
+      continue;
+    }
+
+    const ownedBy = typeof row.owned_by === "string" ? row.owned_by.trim() : "";
+    const pricing = asRecord(row.pricing) ?? {};
+    const free = row.is_free === true || (
+      asFiniteNumber(pricing.prompt) === 0 && asFiniteNumber(pricing.completion) === 0
+    );
+
+    models.push({
+      id,
+      displayName: typeof row.name === "string" && row.name.trim() ? row.name.trim() : id,
+      provider: ownedBy || providerFromId(id),
+      isFree: free,
+      supportsJsonMode: row.supports_json_mode === true,
+      supportsStructured: row.supports_structured === true,
+      outputModalities: ["text"],
+      contextLength: asFiniteNumber(row.context_length),
+      maxCompletionTokens: asFiniteNumber(row.max_completion_tokens),
+      pricingPrompt: asFiniteNumber(pricing.prompt),
+      pricingCompletion: asFiniteNumber(pricing.completion),
+      pricingRequest: asFiniteNumber(pricing.request),
+      available: true,
+    });
+  }
+
+  return models;
+}

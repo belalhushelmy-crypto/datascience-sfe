@@ -4,7 +4,15 @@ import { serviceEnv } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const ROW_KEY = "api_key";
+const PROVIDER_KEY = "provider";
+const BASE_URL_KEY = "base_url";
 const PREFIX = "v1";
+
+export type StoredProviderConfig = {
+  provider: string;
+  baseUrl: string | null;
+  apiKey: string | null;
+};
 
 function encryptionKey(): Buffer {
   const secret = serviceEnv().SUPABASE_SERVICE_ROLE_KEY;
@@ -67,4 +75,54 @@ export async function setStoredAiApiKey(value: string | null, actorId: string | 
     );
 
   if (error) throw error;
+}
+
+async function readSetting(key: string): Promise<string | null> {
+  const admin = createAdminClient();
+  const { data, error } = await admin
+    .from("ai_provider_settings")
+    .select("value")
+    .eq("key", key)
+    .maybeSingle()
+    .returns<{ value: string } | null>();
+  if (error) {
+    console.error(`[ai-key] read ${key} failed:`, error.message);
+    return null;
+  }
+  return data?.value?.trim() ? data.value.trim() : null;
+}
+
+async function writeSetting(key: string, value: string, actorId: string | null): Promise<void> {
+  const admin = createAdminClient();
+  const { error } = await admin
+    .from("ai_provider_settings")
+    .upsert(
+      { key, value, updated_at: new Date().toISOString(), updated_by: actorId },
+      { onConflict: "key" },
+    );
+  if (error) throw error;
+}
+
+export async function getStoredProviderConfig(): Promise<StoredProviderConfig> {
+  const [provider, baseUrl, apiKey] = await Promise.all([
+    readSetting(PROVIDER_KEY),
+    readSetting(BASE_URL_KEY),
+    getStoredAiApiKey(),
+  ]);
+  return {
+    provider: provider ?? "kilo",
+    baseUrl: baseUrl?.replace(/\/$/, "") ?? null,
+    apiKey,
+  };
+}
+
+export async function setStoredProviderConfig(
+  provider: string,
+  baseUrl: string | null,
+  actorId: string | null,
+): Promise<void> {
+  await Promise.all([
+    writeSetting(PROVIDER_KEY, provider, actorId),
+    writeSetting(BASE_URL_KEY, baseUrl?.trim() ?? "", actorId),
+  ]);
 }
