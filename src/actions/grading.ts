@@ -86,12 +86,6 @@ export async function gradeSubmissionAction(
     maxAttempts: 2,
   });
 
-  revalidatePath(`/${locale}/admin/assignments/${row.assignment_id}`);
-  revalidatePath(`/${locale}/admin/assignments`);
-  revalidatePath(`/${locale}/assignments/${row.assignment_id}`);
-  revalidatePath(`/${locale}/assignments`);
-  revalidatePath(`/${locale}/dashboard`);
-
   if (!outcome.ok) {
     return { status: "error", error: t(`errors.${failureKey(outcome.reason)}`) };
   }
