@@ -189,7 +189,7 @@ tests/unit/                                csv-export, similarity
    environment keys, which remain as fallback. The model catalog is scoped per
    provider (`grading_models.catalog_source`) so switching never shows the
    previous provider's models. Switching to NVIDIA seeds
-   `nvidia/nemotron-3-ultra-550b-a55b` as the preferred model; Kilo keeps its
+   `nvidia/nemotron-3.5-bolt-e4b` as the preferred model; Kilo keeps its
    auto-router first in `auto_free`, and the preferred model is honoured when
    the provider has no auto-router. The catalog read only returns currently
    available rows, so stale entries do not inflate the model count. NVIDIA NIM

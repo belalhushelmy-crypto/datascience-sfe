@@ -35,14 +35,14 @@ describe("grading model plan", () => {
   it("honours the preferred model when the provider has no auto router", () => {
     const plan = buildModelPlan({
       mode: "auto_free",
-      preferredModel: "nvidia/nemotron-3-ultra-550b-a55b",
+      preferredModel: "nvidia/nemotron-3.5-bolt-e4b",
       allowPaid: false,
       models: [
         model("bigcode/starcoder2-15b"),
-        model("nvidia/nemotron-3-ultra-550b-a55b"),
+        model("nvidia/nemotron-3.5-bolt-e4b"),
       ],
     });
-    expect(plan[0].id).toBe("nvidia/nemotron-3-ultra-550b-a55b");
+    expect(plan[0].id).toBe("nvidia/nemotron-3.5-bolt-e4b");
   });
 
   it("never adds a paid model to auto_free fallbacks", () => {

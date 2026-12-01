@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getStoredAiApiKey } from "./api-key";
+import { getStoredProviderConfig } from "./api-key";
 import { MATERIAL_BUCKET } from "@/lib/materials";
 import type { SubmissionStatus } from "@/lib/types";
 import {
@@ -26,6 +26,7 @@ import {
   type FallbackError,
   type PlanModel,
 } from "./fallback-core";
+import { providerPreset } from "./providers";
 
 export const MAX_GRADING_ATTEMPTS = 3;
 const STALE_LOCK_MS = 5 * 60_000;
@@ -1072,10 +1073,20 @@ export async function gradingStatus(): Promise<{
   model: string;
 }> {
   const config = providerConfig();
+  const [stored, settings] = await Promise.all([
+    getStoredProviderConfig(),
+    getGradingSettings(),
+  ]);
+  // Reflect the active provider and the model actually used, not the env-only
+  // Kilo defaults. Preferred model wins; the provider default fills in.
+  const model =
+    settings.preferredModel ??
+    providerPreset(stored.provider).defaultModel ??
+    config.model;
   return {
-    configured: Boolean(config.apiKey) || config.mock || Boolean(await getStoredAiApiKey()),
+    configured: Boolean(config.apiKey) || config.mock || Boolean(stored.apiKey),
     mock: config.mock,
-    model: config.model,
+    model,
   };
 }
 

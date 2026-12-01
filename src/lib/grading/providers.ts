@@ -27,7 +27,9 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
     label: "NVIDIA NIM",
     baseUrl: "https://integrate.api.nvidia.com/v1",
     hintKey: "providerNvidiaHint",
-    defaultModel: "nvidia/nemotron-3-ultra-550b-a55b",
+    // Fast, non-reasoning NVIDIA chat model. It stays inside the grading time
+    // budget on long notebooks and returns the required JSON shape.
+    defaultModel: "nvidia/nemotron-3.5-bolt-e4b",
   },
   {
     id: "kilo",

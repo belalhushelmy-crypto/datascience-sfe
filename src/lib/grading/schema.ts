@@ -13,13 +13,46 @@ const rubricScoreSchema = z.object({
   comment: z.string().trim().max(500).optional().nullable(),
 });
 
+/**
+ * Some models return rubric scores as `{criterion: score}` instead of an array.
+ * Convert object maps into the canonical `[{criterion, score}]` shape; ignore
+ * anything that cannot be salvaged since rubric scores are optional.
+ */
+function rubricScoresInput(value: unknown): unknown {
+  if (value == null) return value;
+  if (Array.isArray(value)) return value;
+  if (typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .map(([criterion, score]) => {
+        const numeric =
+          typeof score === "number"
+            ? score
+            : typeof score === "string" && score.trim() !== ""
+              ? Number(score)
+              : NaN;
+        return Number.isFinite(numeric)
+          ? { criterion, score: numeric }
+          : null;
+      })
+      .filter((entry): entry is { criterion: string; score: number } => entry !== null);
+    return entries;
+  }
+  return undefined;
+}
+
 export const gradingResponseSchema = z.object({
   score: z.coerce.number().finite(),
   feedback_en: z.string().trim().min(1).max(4000),
   feedback_ar: z.string().trim().max(4000).optional().nullable(),
   issues: z.union([z.array(z.string()), z.string()]).optional().nullable(),
-  rubric_scores: z.array(rubricScoreSchema).max(12).optional().nullable(),
-  rubric: z.array(rubricScoreSchema).max(12).optional().nullable(),
+  rubric_scores: z.preprocess(
+    rubricScoresInput,
+    z.array(rubricScoreSchema).max(12).optional().nullable(),
+  ),
+  rubric: z.preprocess(
+    rubricScoresInput,
+    z.array(rubricScoreSchema).max(12).optional().nullable(),
+  ),
 });
 
 export type GradingRubricScore = {
