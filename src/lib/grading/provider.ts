@@ -6,6 +6,7 @@ import {
   type GradingResponse,
 } from "./schema";
 import { buildSystemPrompt, buildUserPrompt } from "./prompt";
+import { getStoredAiApiKey } from "./api-key";
 import { GradingError, classifyHttpFailure } from "./errors";
 import type { PlanModel } from "./fallback-core";
 
@@ -54,9 +55,9 @@ export function providerConfig(): ProviderConfig {
   };
 }
 
-export function isGradingConfigured(): boolean {
+export async function isGradingConfigured(): Promise<boolean> {
   const config = providerConfig();
-  return Boolean(config.apiKey) || config.mock;
+  return Boolean(config.apiKey) || config.mock || Boolean(await getStoredAiApiKey());
 }
 
 const RESPONSE_SCHEMA = {
@@ -247,7 +248,8 @@ export async function callModel(
 
   const url = `${config.baseUrl.replace(/\/$/, "")}/chat/completions`;
 
-  const keys = [config.apiKey, ...config.fallbackKeys].filter(
+  const storedKey = await getStoredAiApiKey();
+  const keys = [storedKey, config.apiKey, ...config.fallbackKeys].filter(
     (key): key is string => Boolean(key),
   );
   let response: Response | null = null;

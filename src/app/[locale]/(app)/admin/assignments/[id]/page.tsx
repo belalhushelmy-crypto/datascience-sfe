@@ -111,7 +111,7 @@ export default async function AdminAssignmentPage({ params }: { params: Promise<
   const similarityPairs = ((similarityResult.data ?? []) as SimilarityPair[]).filter(
     (pair) => visibleSubmissionIds.has(pair.submission_a) && visibleSubmissionIds.has(pair.submission_b),
   );
-  const grading = gradingStatus();
+  const grading = await gradingStatus();
 
   if (process.env.NODE_ENV !== "production") {
     if (similarityResult.error) console.error("[Similarity] RPC error:", similarityResult.error);

@@ -91,7 +91,7 @@ export default async function SubmissionReviewPage({
   const aiScore = data.ai_score === null ? null : Number(data.ai_score);
   const finalScore = data.final_score === null ? null : Number(data.final_score);
   const issues = stringList(data.ai_issues);
-  const grading = gradingStatus();
+  const grading = await gradingStatus();
 
   const isFileSubmission = data.submission_type === "file" && data.file_path;
   const signedResult = isFileSubmission

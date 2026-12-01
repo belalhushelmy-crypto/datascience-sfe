@@ -278,7 +278,7 @@ export async function submitAssignmentAction(
     };
   }
 
-  if (!isGradingConfigured()) {
+  if (!(await isGradingConfigured())) {
     await markGradingUnavailable(inserted.id);
     return {
       status: "success",

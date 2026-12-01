@@ -124,7 +124,7 @@ export async function gradePendingAction(
     return { status: "error", error: t("errors.invalid") };
   }
 
-  if (!isGradingConfigured()) {
+  if (!(await isGradingConfigured())) {
     return { status: "error", error: tr("errors.gradingNotConfigured") };
   }
 

@@ -5,6 +5,7 @@ import { getTranslations } from "next-intl/server";
 import { getCurrentProfile } from "@/lib/auth";
 import { toLocale } from "@/lib/locale";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { setStoredAiApiKey } from "@/lib/grading/api-key";
 import { ensureModelCatalog, getGradingSettings } from "@/lib/grading/catalog";
 import type { GradingMode } from "@/lib/grading/fallback-core";
 import type { GradingSettingsState } from "@/lib/types";
@@ -129,4 +130,38 @@ export async function refreshGradingModelsAction(
     );
     return { status: "error", error: t("errors.refreshFailed") };
   }
+}
+
+/** Admin-only: store an encrypted AI key that takes precedence over env keys. */
+export async function saveAiApiKeyAction(
+  _previous: GradingSettingsState,
+  formData: FormData,
+): Promise<GradingSettingsState> {
+  const locale = toLocale(formData.get("locale"));
+  const t = await getTranslations({ locale, namespace: "admin.grading" });
+  const profile = await getCurrentProfile();
+  if (!profile || profile.role !== "admin") {
+    return { status: "error", error: t("errors.forbidden") };
+  }
+
+  const clear = formData.get("clear_api_key") === "on";
+  const raw = String(formData.get("api_key") ?? "").trim();
+  if (!clear) {
+    if (!raw || raw.length < 8 || raw.length > 500 || /\s/.test(raw)) {
+      return { status: "error", error: t("errors.invalid") };
+    }
+  }
+
+  try {
+    await setStoredAiApiKey(clear ? null : raw, profile.id);
+  } catch (error) {
+    console.error("saveAiApiKeyAction failed:", error instanceof Error ? error.message : error);
+    return { status: "error", error: t("errors.saveFailed") };
+  }
+
+  revalidatePath(`/${locale}/admin/grading`);
+  return {
+    status: "success",
+    message: clear ? t("apiKeyCleared") : t("apiKeySaved"),
+  };
 }

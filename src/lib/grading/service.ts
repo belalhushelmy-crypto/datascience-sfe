@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getStoredAiApiKey } from "./api-key";
 import { MATERIAL_BUCKET } from "@/lib/materials";
 import type { SubmissionStatus } from "@/lib/types";
 import {
@@ -788,7 +789,7 @@ export async function processGradingQueue(
   const admin = adminOrNull();
   if (!admin) return empty;
 
-  if (!isGradingConfigured()) {
+  if (!(await isGradingConfigured())) {
     // Do not leave students on "grading" forever when the key is missing.
     const nowIso = new Date().toISOString();
     await admin
@@ -879,7 +880,7 @@ export async function gradeSubmissionById(
   submissionId: string,
   options: { force?: boolean; maxAttempts?: number } = {},
 ): Promise<GradeOutcome> {
-  if (!isGradingConfigured()) {
+  if (!(await isGradingConfigured())) {
     return { ok: false, reason: "config", message: "Grading is not configured." };
   }
 
@@ -1065,14 +1066,14 @@ export async function gradePendingForAssignment(
 }
 
 /** Used by the admin screens to explain why grading is / is not available. */
-export function gradingStatus(): {
+export async function gradingStatus(): Promise<{
   configured: boolean;
   mock: boolean;
   model: string;
-} {
+}> {
   const config = providerConfig();
   return {
-    configured: Boolean(config.apiKey) || config.mock,
+    configured: Boolean(config.apiKey) || config.mock || Boolean(await getStoredAiApiKey()),
     mock: config.mock,
     model: config.model,
   };

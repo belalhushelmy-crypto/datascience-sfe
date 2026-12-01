@@ -2,7 +2,11 @@
 
 import { useActionState, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
-import { refreshGradingModelsAction, saveGradingSettingsAction } from "@/actions/grading-settings";
+import {
+  refreshGradingModelsAction,
+  saveAiApiKeyAction,
+  saveGradingSettingsAction,
+} from "@/actions/grading-settings";
 import type { GradingSettingsState } from "@/lib/types";
 import type { CatalogModel } from "@/lib/grading/catalog-core";
 import type { ModelState } from "@/lib/grading/catalog";
@@ -30,6 +34,7 @@ export function GradingSettingsForm({
   models,
   states,
   catalogUpdatedAt,
+  hasStoredKey = false,
 }: {
   locale: string;
   isAdmin: boolean;
@@ -40,6 +45,7 @@ export function GradingSettingsForm({
   models: CatalogModel[];
   states: Record<string, ModelState>;
   catalogUpdatedAt: string | null;
+  hasStoredKey?: boolean;
 }) {
   const t = useTranslations("admin.grading");
   const [mode, setMode] = useState(initialMode);
@@ -47,6 +53,7 @@ export function GradingSettingsForm({
   const [preferred, setPreferred] = useState(initialPreferred ?? "");
   const [state, formAction, pending] = useActionState(saveGradingSettingsAction, initial);
   const [refreshState, refreshAction, refreshPending] = useActionState(refreshGradingModelsAction, initial);
+  const [keyState, keyAction] = useActionState(saveAiApiKeyAction, initial);
 
   const freeModels = useMemo(
     () => models.filter((model) => model.isFree).sort((a, b) => a.id.localeCompare(b.id)),
@@ -178,6 +185,39 @@ export function GradingSettingsForm({
           <SubmitButton idle={t("save")} pendingLabel={t("saving")} disabled={pending} />
         </form>
       </Card>
+
+      {isAdmin ? (
+        <Card>
+          <CardHeader title={t("apiKeyTitle")} description={t("apiKeyHint")} />
+          <form action={keyAction} className="space-y-4 p-5">
+            <input type="hidden" name="locale" value={locale} />
+            <p className="text-xs text-[var(--ink-muted)]">
+              {hasStoredKey ? t("apiKeyConfigured") : t("apiKeyMissing")}
+            </p>
+            <div>
+              <label htmlFor="ai-api-key" className={labelClass}>
+                {t("apiKeyLabel")}
+              </label>
+              <input
+                id="ai-api-key"
+                name="api_key"
+                type="password"
+                autoComplete="off"
+                maxLength={500}
+                placeholder={t("apiKeyPlaceholder")}
+                className={inputClass}
+              />
+            </div>
+            <label className="flex items-center gap-2 text-xs text-[var(--ink-soft)]">
+              <input type="checkbox" name="clear_api_key" />
+              {t("clearApiKey")}
+            </label>
+            {keyState.status === "error" ? <Alert>{keyState.error}</Alert> : null}
+            {keyState.status === "success" ? <Alert tone="success">{keyState.message}</Alert> : null}
+            <SubmitButton idle={t("saveApiKey")} pendingLabel={t("savingApiKey")} />
+          </form>
+        </Card>
+      ) : null}
 
       <Card>
         <CardHeader title={t("catalogTitle")} description={t("catalogSubtitle")} />
