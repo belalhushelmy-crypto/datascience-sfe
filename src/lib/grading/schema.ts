@@ -41,7 +41,12 @@ function rubricScoresInput(value: unknown): unknown {
 }
 
 export const gradingResponseSchema = z.object({
-  score: z.coerce.number().finite(),
+  // Some models omit the total score but still provide rubric scores. Accept
+  // it; `normalizeGradingResponse` derives a clamped score when it can.
+  score: z.preprocess(
+    (value) => (value == null ? undefined : value),
+    z.coerce.number().finite().optional(),
+  ),
   feedback_en: z.string().trim().min(1).max(4000),
   feedback_ar: z.string().trim().max(4000).optional().nullable(),
   issues: z.union([z.array(z.string()), z.string()]).optional().nullable(),
@@ -123,10 +128,15 @@ export function normalizeGradingResponse(
   raw: z.infer<typeof gradingResponseSchema>,
   maxScore: number,
 ): GradingResponse {
-  const score = Math.max(
+  const rubricRows = raw.rubric_scores ?? raw.rubric ?? [];
+  const rubricTotal = rubricRows.reduce(
+    (sum, row) => sum + (Number.isFinite(row.score) ? row.score : 0),
     0,
-    Math.min(maxScore, Math.round(raw.score * 10) / 10),
   );
+  const explicitScore =
+    raw.score != null && Number.isFinite(raw.score) ? raw.score : null;
+  const rawScore = explicitScore ?? rubricTotal;
+  const score = Math.max(0, Math.min(maxScore, Math.round(rawScore * 10) / 10));
   const feedbackEn = raw.feedback_en.trim().slice(0, 4000);
   // feedback_ar must stay Arabic (simple Egyptian); never backfill it with the
   // English feedback. If the model omitted it, leave it empty rather than
