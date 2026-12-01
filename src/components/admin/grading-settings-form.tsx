@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { useActionState, useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
   refreshGradingModelsAction,
@@ -61,9 +61,24 @@ export function GradingSettingsForm({
     initialBaseUrl || providerPreset(initialProvider).baseUrl,
   );
   const [providerFilter, setProviderFilter] = useState("all");
+  const [apiKey, setApiKey] = useState("");
+  const [clearKey, setClearKey] = useState(false);
   const [state, formAction, pending] = useActionState(saveGradingSettingsAction, initial);
   const [refreshState, refreshAction, refreshPending] = useActionState(refreshGradingModelsAction, initial);
   const [keyState, keyAction] = useActionState(saveAiProviderAction, initial);
+
+  // Re-sync with the server after the provider action revalidates the page.
+  useEffect(() => {
+    setProvider(initialProvider);
+    setBaseUrl(initialBaseUrl || providerPreset(initialProvider).baseUrl);
+  }, [initialProvider, initialBaseUrl]);
+
+  useEffect(() => {
+    if (keyState.status === "success") {
+      setApiKey("");
+      setClearKey(false);
+    }
+  }, [keyState]);
 
   const freeModels = useMemo(
     () => models.filter((model) => model.isFree).sort((a, b) => a.id.localeCompare(b.id)),
@@ -309,6 +324,8 @@ export function GradingSettingsForm({
                 type="password"
                 autoComplete="off"
                 maxLength={500}
+                value={apiKey}
+                onChange={(event) => setApiKey(event.target.value)}
                 placeholder={hasStoredKey ? t("apiKeyPlaceholderKeep") : t("apiKeyPlaceholder")}
                 className={inputClass}
               />
@@ -318,7 +335,12 @@ export function GradingSettingsForm({
             </div>
 
             <label className="flex items-center gap-2 text-xs text-[var(--ink-soft)]">
-              <input type="checkbox" name="clear_api_key" />
+              <input
+                type="checkbox"
+                name="clear_api_key"
+                checked={clearKey}
+                onChange={(event) => setClearKey(event.target.checked)}
+              />
               {t("clearApiKey")}
             </label>
             {keyState.status === "error" ? <Alert>{keyState.error}</Alert> : null}
