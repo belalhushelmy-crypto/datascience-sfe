@@ -1,7 +1,7 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { requireStaff } from "@/lib/auth";
 import { toLocale } from "@/lib/locale";
-import { getStoredProviderConfig } from "@/lib/grading/api-key";
+import { getStoredKeyPresence, getStoredProviderConfig } from "@/lib/grading/api-key";
 import { ensureModelCatalog, getGradingSettings, getModelStateMap, getCatalogUpdatedAt } from "@/lib/grading/catalog";
 import { GradingSettingsForm } from "@/components/admin/grading-settings-form";
 import { PageHeader } from "@/components/ui";
@@ -16,12 +16,13 @@ export default async function AdminGradingPage({ params }: { params: Promise<{ l
   const profile = await requireStaff(locale);
   const t = await getTranslations("admin.grading");
 
-  const [models, settings, states, catalogUpdatedAt, providerConfig] = await Promise.all([
+  const [models, settings, states, catalogUpdatedAt, providerConfig, storedKeys] = await Promise.all([
     ensureModelCatalog(false),
     getGradingSettings(),
     getModelStateMap(),
     getCatalogUpdatedAt(),
     getStoredProviderConfig(),
+    getStoredKeyPresence(),
   ]);
 
   return (
@@ -37,7 +38,7 @@ export default async function AdminGradingPage({ params }: { params: Promise<{ l
         models={models}
         states={states}
         catalogUpdatedAt={catalogUpdatedAt}
-        hasStoredKey={Boolean(providerConfig.apiKey)}
+        storedKeys={storedKeys}
         initialProvider={providerConfig.provider}
         initialBaseUrl={providerConfig.baseUrl ?? ""}
       />

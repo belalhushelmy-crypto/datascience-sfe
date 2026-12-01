@@ -184,9 +184,9 @@ export async function saveAiProviderAction(
   try {
     await setStoredProviderConfig(provider, baseUrl, profile.id);
     if (clear) {
-      await setStoredAiApiKey(null, profile.id);
+      await setStoredAiApiKey(null, profile.id, provider);
     } else if (raw) {
-      await setStoredAiApiKey(raw, profile.id);
+      await setStoredAiApiKey(raw, profile.id, provider);
     }
   } catch (error) {
     console.error(

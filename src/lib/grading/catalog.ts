@@ -140,6 +140,12 @@ async function fetchCatalog(config: StoredProviderConfig): Promise<CatalogModel[
 
   const payload: unknown = await response.json();
   const models = isKilo ? parseKiloCatalog(payload) : parseOpenAICatalog(payload);
+  // NVIDIA NIM bills the account's credits rather than per-token, and its
+  // /models response has no pricing. Treat its models as usable by the
+  // free-model policy; Kilo keeps its explicit free/paid classification.
+  if (!isKilo) {
+    for (const model of models) model.isFree = true;
+  }
   if (models.length === 0) {
     throw new Error("Model catalog did not contain any text models.");
   }

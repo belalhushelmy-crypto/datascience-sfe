@@ -3,7 +3,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:
 import { serviceEnv } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-const ROW_KEY = "api_key";
+const LEGACY_ROW_KEY = "api_key";
 const PROVIDER_KEY = "provider";
 const BASE_URL_KEY = "base_url";
 const PREFIX = "v1";
@@ -41,40 +41,52 @@ function decrypt(stored: string): string | null {
   }
 }
 
-/** Read the admin-managed key. Never exposed to the browser. */
-export async function getStoredAiApiKey(): Promise<string | null> {
+function keyRow(provider: string): string {
+  return `api_key:${provider}`;
+}
+
+/** Read the admin-managed key for a provider (defaults to the active one). */
+export async function getStoredAiApiKey(provider?: string): Promise<string | null> {
+  const active = provider ?? (await readSetting(PROVIDER_KEY)) ?? "kilo";
+  const specific = await readSetting(keyRow(active));
+  const stored =
+    specific ?? (active === "kilo" ? await readSetting(LEGACY_ROW_KEY) : null);
+  return stored ? decrypt(stored) : null;
+}
+
+/** Save or clear the admin-managed key for a provider. */
+export async function setStoredAiApiKey(
+  value: string | null,
+  actorId: string | null,
+  provider?: string,
+): Promise<void> {
+  const active = provider ?? (await readSetting(PROVIDER_KEY)) ?? "kilo";
+  await writeSetting(keyRow(active), value ? encrypt(value) : "", actorId);
+  // The pre-provider single-key row is only a Kilo fallback; clear it too.
+  if (active === "kilo" && value === null) {
+    await writeSetting(LEGACY_ROW_KEY, "", actorId);
+  }
+}
+
+/** Which providers have a stored key. Never returns the key itself. */
+export async function getStoredKeyPresence(): Promise<Record<string, boolean>> {
   const admin = createAdminClient();
   const { data, error } = await admin
     .from("ai_provider_settings")
-    .select("value")
-    .eq("key", ROW_KEY)
-    .maybeSingle()
-    .returns<{ value: string } | null>();
+    .select("key,value")
+    .in("key", [keyRow("kilo"), keyRow("nvidia"), LEGACY_ROW_KEY])
+    .returns<Array<{ key: string; value: string }>>();
 
   if (error) {
-    console.error("[ai-key] read failed:", error.message);
-    return null;
+    console.error("[ai-key] presence read failed:", error.message);
+    return {};
   }
-  if (!data?.value) return null;
-  return decrypt(data.value);
-}
 
-/** Save or clear the admin-managed key (encrypted at rest). */
-export async function setStoredAiApiKey(value: string | null, actorId: string | null): Promise<void> {
-  const admin = createAdminClient();
-  const { error } = await admin
-    .from("ai_provider_settings")
-    .upsert(
-      {
-        key: ROW_KEY,
-        value: value ? encrypt(value) : "",
-        updated_at: new Date().toISOString(),
-        updated_by: actorId,
-      },
-      { onConflict: "key" },
-    );
-
-  if (error) throw error;
+  const values = new Map((data ?? []).map((row) => [row.key, row.value]));
+  return {
+    kilo: Boolean(values.get(keyRow("kilo")) || values.get(LEGACY_ROW_KEY)),
+    nvidia: Boolean(values.get(keyRow("nvidia"))),
+  };
 }
 
 async function readSetting(key: string): Promise<string | null> {
@@ -104,13 +116,14 @@ async function writeSetting(key: string, value: string, actorId: string | null):
 }
 
 export async function getStoredProviderConfig(): Promise<StoredProviderConfig> {
-  const [provider, baseUrl, apiKey] = await Promise.all([
+  const [provider, baseUrl] = await Promise.all([
     readSetting(PROVIDER_KEY),
     readSetting(BASE_URL_KEY),
-    getStoredAiApiKey(),
   ]);
+  const resolved = provider ?? "kilo";
+  const apiKey = await getStoredAiApiKey(resolved);
   return {
-    provider: provider ?? "kilo",
+    provider: resolved,
     baseUrl: baseUrl?.replace(/\/$/, "") ?? null,
     apiKey,
   };

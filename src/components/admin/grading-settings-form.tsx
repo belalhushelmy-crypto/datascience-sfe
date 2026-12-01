@@ -35,7 +35,7 @@ export function GradingSettingsForm({
   models,
   states,
   catalogUpdatedAt,
-  hasStoredKey = false,
+  storedKeys = {},
   initialProvider = "kilo",
   initialBaseUrl = "",
 }: {
@@ -48,7 +48,7 @@ export function GradingSettingsForm({
   models: CatalogModel[];
   states: Record<string, ModelState>;
   catalogUpdatedAt: string | null;
-  hasStoredKey?: boolean;
+  storedKeys?: Record<string, boolean>;
   initialProvider?: string;
   initialBaseUrl?: string;
 }) {
@@ -110,6 +110,7 @@ export function GradingSettingsForm({
   );
 
   const selectedModel = models.find((model) => model.id === preferred) ?? null;
+  const hasStoredKey = Boolean(storedKeys[provider]);
 
   return (
     <div className="space-y-6">
