@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { gradeSubmissionAction } from "@/actions/grading";
 import type { GradeState } from "@/lib/types";
@@ -20,7 +21,14 @@ export function GradeSubmissionButton({
   idle?: string;
 }) {
   const t = useTranslations("admin.review");
+  const router = useRouter();
   const [state, formAction, pending] = useActionState(gradeSubmissionAction, initialState);
+
+  // revalidatePath updates the server tree; explicitly re-read the submission
+  // so the review form is remounted with the new AI feedback.
+  useEffect(() => {
+    if (state.status === "success") router.refresh();
+  }, [state, router]);
 
   return (
     <div className="space-y-3">

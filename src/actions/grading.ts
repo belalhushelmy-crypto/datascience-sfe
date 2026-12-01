@@ -87,9 +87,6 @@ export async function gradeSubmissionAction(
   });
 
   revalidatePath(`/${locale}/admin/assignments/${row.assignment_id}`);
-  revalidatePath(
-    `/${locale}/admin/assignments/${row.assignment_id}/submissions/${parsed.data.submission_id}`,
-  );
   revalidatePath(`/${locale}/admin/assignments`);
   revalidatePath(`/${locale}/assignments/${row.assignment_id}`);
   revalidatePath(`/${locale}/assignments`);

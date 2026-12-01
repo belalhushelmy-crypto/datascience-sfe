@@ -106,6 +106,7 @@ export function ReviewForm({
               id="review-feedback-en"
               name="feedback_en"
               rows={3}
+              key={feedbackEn ?? ""}
               defaultValue={feedbackEn ?? ""}
               className={inputClass}
             />
@@ -119,6 +120,7 @@ export function ReviewForm({
               name="feedback_ar"
               rows={3}
               dir="rtl"
+              key={feedbackAr ?? ""}
               defaultValue={feedbackAr ?? ""}
               className={inputClass}
             />
