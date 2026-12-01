@@ -67,12 +67,6 @@ export function GradingSettingsForm({
   const [refreshState, refreshAction, refreshPending] = useActionState(refreshGradingModelsAction, initial);
   const [keyState, keyAction] = useActionState(saveAiProviderAction, initial);
 
-  // Re-sync with the server after the provider action revalidates the page.
-  useEffect(() => {
-    setProvider(initialProvider);
-    setBaseUrl(initialBaseUrl || providerPreset(initialProvider).baseUrl);
-  }, [initialProvider, initialBaseUrl]);
-
   useEffect(() => {
     if (keyState.status === "success") {
       setApiKey("");
