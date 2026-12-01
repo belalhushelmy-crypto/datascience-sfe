@@ -735,7 +735,7 @@ async function runJob(
  * hourly ceiling.
  */
 export async function processGradingQueue(
-  options: { limit?: number; worker?: string } = {},
+  options: { limit?: number; worker?: string; studentIds?: string[] } = {},
 ): Promise<QueueOutcome> {
   const empty: QueueOutcome = { graded: 0, failed: 0, retried: 0, remaining: 0 };
 
@@ -785,6 +785,7 @@ export async function processGradingQueue(
   const claimed = await admin.rpc("claim_grading_jobs", {
     p_limit: Math.min(5, Math.max(1, options.limit ?? 1)),
     p_worker: options.worker ?? `next-${process.pid}`,
+    p_student_ids: options.studentIds ?? null,
   });
   if (claimed.error) {
     console.error("[grading] job claim failed:", claimed.error.message);
@@ -961,21 +962,23 @@ export async function gradeSubmissionById(
 export async function gradePendingForAssignment(
   assignmentId: string,
   limit = 3,
+  studentIds?: string[],
 ): Promise<QueueOutcome> {
   const admin = adminOrNull();
   if (!admin) return { graded: 0, failed: 0, retried: 0, remaining: 0 };
 
   const settings = await getGradingSettings();
-  const { data: submissions, error } = await admin
+  let query = admin
     .from("submissions")
     .select("id, assignment_id, student_id")
     .eq("assignment_id", assignmentId)
     .in("status", QUEUE_STATUSES)
     .order("created_at", { ascending: true })
-    .limit(Math.min(10, Math.max(1, limit)))
-    .returns<
-      Array<{ id: string; assignment_id: string; student_id: string }>
-    >();
+    .limit(Math.min(10, Math.max(1, limit)));
+  if (studentIds) query = query.in("student_id", studentIds);
+  const { data: submissions, error } = await query.returns<
+    Array<{ id: string; assignment_id: string; student_id: string }>
+  >();
 
   if (error) {
     console.error("[grading] queue lookup failed:", error.message);
@@ -1011,6 +1014,7 @@ export async function gradePendingForAssignment(
   return processGradingQueue({
     limit: Math.min(3, Math.max(1, limit)),
     worker: `teacher-${process.pid}`,
+    studentIds,
   });
 }
 

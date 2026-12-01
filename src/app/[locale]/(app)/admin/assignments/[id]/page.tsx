@@ -9,6 +9,7 @@ import { GradePendingButton } from "@/components/admin/grade-pending-button";
 import { SimilarityPanel } from "@/components/admin/similarity-panel";
 import { Alert, Card, CardHeader, EmptyState, PageHeader, StatCard, buttonSecondary } from "@/components/ui";
 import { requireStaff } from "@/lib/auth";
+import { getGradingScope, inScopeClause } from "@/lib/grading-scope";
 import { toLocale } from "@/lib/locale";
 import { createClient } from "@/lib/supabase/server";
 import { gradingStatus } from "@/lib/grading/service";
@@ -55,6 +56,7 @@ export default async function AdminAssignmentPage({ params }: { params: Promise<
   setRequestLocale(locale);
 
   await requireStaff(locale);
+  const scope = await getGradingScope();
 
   const parsedId = idSchema.safeParse(id);
   if (!parsedId.success) notFound();
@@ -74,16 +76,19 @@ export default async function AdminAssignmentPage({ params }: { params: Promise<
       .eq("id", parsedId.data)
       .maybeSingle()
       .returns<AssignmentRow | null>(),
-    supabase
-      .from("submissions")
-      .select(
-        "id, student_id, created_at, ai_score, final_score, status, ai_graded_at, profiles!submissions_student_id_fkey(full_name, username, student_code)",
-      )
-      .eq("assignment_id", parsedId.data)
-      .order("created_at", { ascending: false })
-      .order("id", { ascending: false })
-      .limit(500)
-      .returns<SubmissionRow[]>(),
+    (() => {
+      let query = supabase
+        .from("submissions")
+        .select(
+          "id, student_id, created_at, ai_score, final_score, status, ai_graded_at, profiles!submissions_student_id_fkey(full_name, username, student_code)",
+        )
+        .eq("assignment_id", parsedId.data)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .limit(500);
+      if (scope.studentIds !== null) query = query.in("student_id", inScopeClause(scope));
+      return query.returns<SubmissionRow[]>();
+    })(),
     supabase.rpc("admin_assignment_overview"),
     supabase.rpc("admin_similarity_pairs", { p_assignment: parsedId.data }),
   ]);
@@ -92,10 +97,13 @@ export default async function AdminAssignmentPage({ params }: { params: Promise<
   if (assignmentResult.error || !assignment) notFound();
 
   const submissions = submissionsResult.data ?? [];
-  const overview = ((overviewResult.data ?? []) as AssignmentOverview[]).find(
+  let overview = ((overviewResult.data ?? []) as AssignmentOverview[]).find(
     (row) => row.assignment_id === assignment.id,
   );
-  const similarityPairs = (similarityResult.data ?? []) as SimilarityPair[];
+  const visibleSubmissionIds = new Set(submissions.map((row) => row.id));
+  const similarityPairs = ((similarityResult.data ?? []) as SimilarityPair[]).filter(
+    (pair) => visibleSubmissionIds.has(pair.submission_a) && visibleSubmissionIds.has(pair.submission_b),
+  );
   const grading = gradingStatus();
 
   if (process.env.NODE_ENV !== "production") {
@@ -127,6 +135,27 @@ export default async function AdminAssignmentPage({ params }: { params: Promise<
     latestByStudent.set(studentId, sorted[sorted.length - 1]);
   }
   const latestSubmissions = [...latestByStudent.values()];
+
+  // Teachers see only their assignees, so class-wide RPC stats must be recomputed.
+  if (scope.studentIds !== null) {
+    const max = Number(assignment.max_score) || 100;
+    const graded = latestSubmissions.filter((row) => row.status === "graded");
+    const scores = graded
+      .map((row) => Number(row.final_score ?? row.ai_score ?? 0))
+      .filter((value) => Number.isFinite(value));
+    overview = {
+      assignment_id: assignment.id,
+      attempt_count: submissions.length,
+      student_count: latestSubmissions.length,
+      pending_count: latestSubmissions.filter((row) => row.status !== "graded").length,
+      graded_count: graded.length,
+      flagged_count: latestSubmissions.filter((row) => row.status === "flagged").length,
+      average_percent:
+        scores.length > 0 ? (scores.reduce((sum, value) => sum + value, 0) / scores.length / max) * 100 : null,
+      last_submission_at: submissions[0]?.created_at ?? null,
+      class_size: scope.studentIds.length,
+    };
+  }
 
   const isLate = (row: SubmissionRow) => deadlineMs !== null && Date.parse(row.created_at) > deadlineMs;
 

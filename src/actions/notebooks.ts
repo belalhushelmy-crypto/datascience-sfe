@@ -3,6 +3,7 @@
 import { getTranslations } from "next-intl/server";
 import { revalidatePath } from "next/cache";
 import { getCurrentProfile } from "@/lib/auth";
+import { canManageStudent } from "@/lib/grading-scope";
 import { toLocale } from "@/lib/locale";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ensureNotebookGithubPath, colabGithubUrl } from "@/lib/notebook-github";
@@ -34,12 +35,15 @@ export async function publishNotebookAction(
   const admin = createAdminClient();
   const { data: submission } = await admin
     .from("submissions")
-    .select("id, file_path, notebook_github_path")
+    .select("id, student_id, file_path, notebook_github_path")
     .eq("id", submissionId.data)
     .maybeSingle()
-    .returns<{ id: string; file_path: string | null; notebook_github_path: string | null } | null>();
+    .returns<{ id: string; student_id: string; file_path: string | null; notebook_github_path: string | null } | null>();
 
-  if (!submission?.file_path || !submission.file_path.toLowerCase().endsWith(".ipynb")) {
+  if (!submission || !(await canManageStudent(submission.student_id))) {
+    return { status: "error", error: t("errors.notFound") };
+  }
+  if (!submission.file_path || !submission.file_path.toLowerCase().endsWith(".ipynb")) {
     return { status: "error", error: t("errors.invalid") };
   }
 

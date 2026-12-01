@@ -2,6 +2,7 @@
 
 import { getTranslations } from "next-intl/server";
 import { getCurrentProfile } from "@/lib/auth";
+import { getGradingScope, inScopeClause } from "@/lib/grading-scope";
 import { csvDateStamp, csvPercent, toCsv, type CsvCell } from "@/lib/csv-export";
 import { toLocale } from "@/lib/locale";
 import { createClient } from "@/lib/supabase/server";
@@ -197,6 +198,7 @@ export async function exportAssignmentCsvAction(
   if (!assignmentId.success) return failed(t("failed"));
 
   const supabase = await createClient();
+  const scope = await getGradingScope();
   const [assignmentResult, studentsResult, submissionsResult] = await Promise.all([
     supabase
       .from("assignments")
@@ -204,20 +206,26 @@ export async function exportAssignmentCsvAction(
       .eq("id", assignmentId.data)
       .maybeSingle()
       .returns<{ id: string; title: string; max_score: number | string; deadline: string | null } | null>(),
-    supabase
-      .from("profiles")
-      .select("id, student_code, username, full_name, opted_out_of_leaderboard")
-      .eq("role", "student")
-      .order("full_name", { ascending: true })
-      .limit(MAX_ROWS)
-      .returns<StudentExportRow[]>(),
-    supabase
-      .from("submissions")
-      .select("id, student_id, created_at, final_score, ai_score, status, similarity_score")
-      .eq("assignment_id", assignmentId.data)
-      .order("created_at", { ascending: true })
-      .limit(MAX_ROWS * 5)
-      .returns<SubmissionExportRow[]>(),
+    (() => {
+      let query = supabase
+        .from("profiles")
+        .select("id, student_code, username, full_name, opted_out_of_leaderboard")
+        .eq("role", "student")
+        .order("full_name", { ascending: true })
+        .limit(MAX_ROWS);
+      if (scope.studentIds !== null) query = query.in("id", inScopeClause(scope));
+      return query.returns<StudentExportRow[]>();
+    })(),
+    (() => {
+      let query = supabase
+        .from("submissions")
+        .select("id, student_id, created_at, final_score, ai_score, status, similarity_score")
+        .eq("assignment_id", assignmentId.data)
+        .order("created_at", { ascending: true })
+        .limit(MAX_ROWS * 5);
+      if (scope.studentIds !== null) query = query.in("student_id", inScopeClause(scope));
+      return query.returns<SubmissionExportRow[]>();
+    })(),
   ]);
 
   const assignment = assignmentResult.data;

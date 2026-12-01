@@ -8,6 +8,7 @@ import { CodePanel } from "@/components/code-panel";
 import { CompilerMessage } from "@/components/compiler-message";
 import { Alert, Card, CardHeader, PageHeader, badgeClass } from "@/components/ui";
 import { requireStaff } from "@/lib/auth";
+import { canManageStudent } from "@/lib/grading-scope";
 import { colabUrl, isNotebookPath } from "@/lib/colab";
 import { displayFileName, isBinaryPath } from "@/lib/file-types";
 import { colabGithubUrl } from "@/lib/notebook-github";
@@ -23,6 +24,7 @@ export const maxDuration = 60;
 type ReviewRow = {
   id: string;
   assignment_id: string;
+  student_id: string;
   file_path: string;
   code_text: string;
   submission_type: "file" | "text";
@@ -73,7 +75,7 @@ export default async function SubmissionReviewPage({
   const { data, error } = await supabase
     .from("submissions")
     .select(
-      "id, assignment_id, file_path, code_text, submission_type, ai_score, ai_feedback, ai_feedback_ar, ai_issues, ai_model, ai_graded_at, feedback_approved_at, notebook_github_path, final_score, status, created_at, grading_error, assignments!submissions_assignment_id_fkey(id, title, max_score, require_feedback_approval), profiles!submissions_student_id_fkey(full_name, username, student_code)",
+      "id, assignment_id, student_id, file_path, code_text, submission_type, ai_score, ai_feedback, ai_feedback_ar, ai_issues, ai_model, ai_graded_at, feedback_approved_at, notebook_github_path, final_score, status, created_at, grading_error, assignments!submissions_assignment_id_fkey(id, title, max_score, require_feedback_approval), profiles!submissions_student_id_fkey(full_name, username, student_code)",
     )
     .eq("id", parsedSubmissionId.data)
     .eq("assignment_id", assignmentId.data)
@@ -81,6 +83,7 @@ export default async function SubmissionReviewPage({
     .returns<ReviewRow | null>();
 
   if (error || !data || !data.assignments) notFound();
+  if (!(await canManageStudent(data.student_id))) notFound();
 
   const assignment = data.assignments;
   const student = data.profiles;

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getCurrentProfile } from "@/lib/auth";
+import { canManageStudent } from "@/lib/grading-scope";
 import { toLocale } from "@/lib/locale";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -232,16 +233,17 @@ export async function reviewSubmissionAction(
 
   const { data: submission, error: lookupError } = await supabase
     .from("submissions")
-    .select("id, assignment_id, assignments(max_score)")
+    .select("id, assignment_id, student_id, assignments(max_score)")
     .eq("id", parsed.data.submission_id)
     .maybeSingle()
     .returns<{
       id: string;
       assignment_id: string;
+      student_id: string;
       assignments: { max_score: number | string } | null;
     } | null>();
 
-  if (lookupError || !submission) {
+  if (lookupError || !submission || !(await canManageStudent(submission.student_id))) {
     return { status: "error", error: t("errors.notFound") };
   }
 

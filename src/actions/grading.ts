@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getTranslations } from "next-intl/server";
 import { getCurrentProfile } from "@/lib/auth";
+import { canManageStudent, getGradingScope, inScopeClause } from "@/lib/grading-scope";
 import { toLocale } from "@/lib/locale";
 import { createClient } from "@/lib/supabase/server";
 import { gradingRequestSchema, idSchema } from "@/lib/validation";
@@ -71,12 +72,12 @@ export async function gradeSubmissionAction(
   const supabase = await createClient();
   const { data: row } = await supabase
     .from("submissions")
-    .select("assignment_id")
+    .select("assignment_id, student_id")
     .eq("id", parsed.data.submission_id)
     .maybeSingle()
-    .returns<{ assignment_id: string } | null>();
+    .returns<{ assignment_id: string; student_id: string } | null>();
 
-  if (!row) {
+  if (!row || !(await canManageStudent(row.student_id))) {
     return { status: "error", error: t("errors.notFound") };
   }
 
@@ -127,7 +128,12 @@ export async function gradePendingAction(
     return { status: "error", error: tr("errors.gradingNotConfigured") };
   }
 
-  const outcome = await gradePendingForAssignment(assignmentId.data, 3);
+  const scope = await getGradingScope();
+  const outcome = await gradePendingForAssignment(
+    assignmentId.data,
+    3,
+    scope.studentIds === null ? undefined : inScopeClause(scope),
+  );
 
   revalidatePath(`/${locale}/admin/assignments/${assignmentId.data}`);
   revalidatePath(`/${locale}/admin/assignments`);

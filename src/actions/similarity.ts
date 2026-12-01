@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getTranslations } from "next-intl/server";
 import { getCurrentProfile } from "@/lib/auth";
+import { getGradingScope, inScopeClause } from "@/lib/grading-scope";
 import { toLocale } from "@/lib/locale";
 import { fingerprintCode, similarityPercent } from "@/lib/similarity";
 import { createClient } from "@/lib/supabase/server";
@@ -54,13 +55,15 @@ export async function runSimilarityCheckAction(
   const threshold = parsed.data.threshold;
 
   const supabase = await createClient();
-  const { data, error } = await supabase
+  const scope = await getGradingScope();
+  let query = supabase
     .from("submissions")
     .select("id, student_id, created_at, code_text")
     .eq("assignment_id", assignmentId)
     .order("created_at", { ascending: false })
-    .limit(500)
-    .returns<SubmissionSourceRow[]>();
+    .limit(500);
+  if (scope.studentIds !== null) query = query.in("student_id", inScopeClause(scope));
+  const { data, error } = await query.returns<SubmissionSourceRow[]>();
 
   if (error) {
     console.error("runSimilarityCheckAction read failed:", error.message);
@@ -102,21 +105,28 @@ export async function runSimilarityCheckAction(
     }
   }
 
-  const { error: resetError } = await supabase
+  const visibleIds = (data ?? []).map((row) => row.id);
+  let resetQuery = supabase
     .from("submissions")
     .update({ similarity_flag: false, similarity_score: null })
     .eq("assignment_id", assignmentId);
+  if (scope.studentIds !== null) resetQuery = resetQuery.in("student_id", inScopeClause(scope));
+  const { error: resetError } = await resetQuery;
 
   if (resetError) {
     console.error("runSimilarityCheckAction reset failed:", resetError.message);
     return { status: "error", error: t("errors.failed") };
   }
 
-  const { error: clearError } = await supabase
+  let clearQuery = supabase
     .from("submission_similarity")
     .delete()
     .eq("assignment_id", assignmentId)
     .eq("reviewed", false);
+  if (scope.studentIds !== null) {
+    clearQuery = clearQuery.in("submission_a", visibleIds).in("submission_b", visibleIds);
+  }
+  const { error: clearError } = await clearQuery;
 
   if (clearError) {
     console.error("runSimilarityCheckAction clear failed:", clearError.message);
