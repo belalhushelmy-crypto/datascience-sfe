@@ -164,7 +164,7 @@ async function persistCatalog(
     const chunk = rows.slice(start, start + CHUNK_SIZE);
     const { error } = await admin
       .from("grading_models")
-      .upsert(chunk, { onConflict: "id" });
+      .upsert(chunk, { onConflict: "id,catalog_source" });
     if (error) throw error;
   }
 
