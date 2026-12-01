@@ -7,7 +7,11 @@ import {
   type CatalogModel,
 } from "./catalog-core";
 import type { GradingMode } from "./fallback-core";
-import { catalogSourceFor } from "./providers";
+import {
+  DEFAULT_PROVIDER_ID,
+  catalogSourceFor,
+  providerPreset,
+} from "./providers";
 
 export const DEFAULT_MODELS_URL = "https://ai-gateway.kilo.ai/api/v1/models";
 const DEFAULT_BASE_URL = "https://ai-gateway.kilo.ai/api/v1";
@@ -38,7 +42,7 @@ export type ModelState = {
 
 export const DEFAULT_GRADING_SETTINGS: GradingSettings = {
   mode: "auto_free",
-  preferredModel: null,
+  preferredModel: providerPreset(DEFAULT_PROVIDER_ID).defaultModel ?? null,
   allowPaid: false,
   maxAttempts: 3,
   updatedAt: null,
@@ -110,7 +114,7 @@ function toRow(model: CatalogModel, nowIso: string, source: string) {
 }
 
 async function fetchCatalog(config: StoredProviderConfig): Promise<CatalogModel[]> {
-  const isKilo = config.provider === "kilo" || !config.provider;
+  const isKilo = config.provider === "kilo";
   const baseUrl = isKilo
     ? (process.env.AI_BASE_URL ?? DEFAULT_BASE_URL).trim() || DEFAULT_BASE_URL
     : (config.baseUrl ?? "").trim();
@@ -276,9 +280,17 @@ export async function getGradingSettings(): Promise<GradingSettings> {
 
   if (error || !data) return DEFAULT_GRADING_SETTINGS;
 
+  // A fresh row has no preferred model yet. Fall back to the active provider's
+  // default so auto_free never starts from an arbitrary catalog entry.
+  let preferredModel = data.preferred_model;
+  if (!preferredModel) {
+    const stored = await getStoredProviderConfig();
+    preferredModel = providerPreset(stored.provider).defaultModel ?? null;
+  }
+
   return {
     mode: data.mode,
-    preferredModel: data.preferred_model,
+    preferredModel,
     allowPaid: data.allow_paid,
     maxAttempts: data.max_attempts,
     updatedAt: data.updated_at,

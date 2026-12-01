@@ -155,9 +155,10 @@ npm run dev
 Open <http://localhost:3000> → redirected to `/en` (or `/ar` if that locale was chosen).
 Grading needs either an `AI_API_KEY` or `AI_MOCK=1` in development; without either,
 grade manually from the review page. In production an admin can instead pick a
-provider and store its key from **AI → AI provider** (Kilo Gateway or NVIDIA
-NIM). Each provider keeps its own key, so switching back and forth does not
-overwrite the other one; the stored key is used before the environment keys.
+provider and store its key from **AI → AI provider** (NVIDIA NIM, the default,
+or Kilo Gateway). Each provider keeps its own key, so switching back and forth
+does not overwrite the other one; the stored key is used before the environment
+keys.
 
 Useful commands:
 

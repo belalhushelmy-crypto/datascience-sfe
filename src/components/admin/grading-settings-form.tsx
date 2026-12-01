@@ -11,7 +11,11 @@ import {
 import type { GradingSettingsState } from "@/lib/types";
 import type { CatalogModel } from "@/lib/grading/catalog-core";
 import type { ModelState } from "@/lib/grading/catalog";
-import { PROVIDER_PRESETS, providerPreset } from "@/lib/grading/providers";
+import {
+  DEFAULT_PROVIDER_ID,
+  PROVIDER_PRESETS,
+  providerPreset,
+} from "@/lib/grading/providers";
 import { Alert, buttonPrimary, buttonSecondary, Card, CardHeader, inputClass, labelClass } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 
@@ -37,7 +41,7 @@ export function GradingSettingsForm({
   states,
   catalogUpdatedAt,
   storedKeys = {},
-  initialProvider = "kilo",
+  initialProvider = DEFAULT_PROVIDER_ID,
   initialBaseUrl = "",
 }: {
   locale: string;

@@ -2,6 +2,7 @@ import "server-only";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { serviceEnv } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { DEFAULT_PROVIDER_ID, isProviderId, providerPreset } from "./providers";
 
 const LEGACY_ROW_KEY = "api_key";
 const PROVIDER_KEY = "provider";
@@ -47,7 +48,7 @@ function keyRow(provider: string): string {
 
 /** Read the admin-managed key for a provider (defaults to the active one). */
 export async function getStoredAiApiKey(provider?: string): Promise<string | null> {
-  const active = provider ?? (await readSetting(PROVIDER_KEY)) ?? "kilo";
+  const active = provider || (await readSetting(PROVIDER_KEY)) || DEFAULT_PROVIDER_ID;
   const specific = await readSetting(keyRow(active));
   const stored =
     specific ?? (active === "kilo" ? await readSetting(LEGACY_ROW_KEY) : null);
@@ -60,7 +61,7 @@ export async function setStoredAiApiKey(
   actorId: string | null,
   provider?: string,
 ): Promise<void> {
-  const active = provider ?? (await readSetting(PROVIDER_KEY)) ?? "kilo";
+  const active = provider || (await readSetting(PROVIDER_KEY)) || DEFAULT_PROVIDER_ID;
   await writeSetting(keyRow(active), value ? encrypt(value) : "", actorId);
   // The pre-provider single-key row is only a Kilo fallback; clear it too.
   if (active === "kilo" && value === null) {
@@ -120,11 +121,15 @@ export async function getStoredProviderConfig(): Promise<StoredProviderConfig> {
     readSetting(PROVIDER_KEY),
     readSetting(BASE_URL_KEY),
   ]);
-  const resolved = provider ?? "kilo";
+  const storedProvider = provider ?? "";
+  const resolved = isProviderId(storedProvider) ? storedProvider : DEFAULT_PROVIDER_ID;
+  const preset = providerPreset(resolved);
+  const storedBase = baseUrl?.replace(/\/$/, "") || null;
   const apiKey = await getStoredAiApiKey(resolved);
   return {
     provider: resolved,
-    baseUrl: baseUrl?.replace(/\/$/, "") ?? null,
+    // Kilo uses the gateway default/env URL; other providers need their own.
+    baseUrl: storedBase || (resolved === "kilo" ? null : preset.baseUrl || null),
     apiKey,
   };
 }

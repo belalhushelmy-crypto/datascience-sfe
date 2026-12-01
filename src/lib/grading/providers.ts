@@ -5,6 +5,9 @@
 
 export type ProviderId = "kilo" | "nvidia";
 
+/** Provider used when no admin choice is stored yet. */
+export const DEFAULT_PROVIDER_ID: ProviderId = "nvidia";
+
 export type ProviderPreset = {
   id: ProviderId;
   label: string;
@@ -20,18 +23,18 @@ export type ProviderPreset = {
 
 export const PROVIDER_PRESETS: ProviderPreset[] = [
   {
-    id: "kilo",
-    label: "Kilo Gateway",
-    baseUrl: "",
-    hintKey: "providerKiloHint",
-    defaultModel: "kilo-auto/free",
-  },
-  {
     id: "nvidia",
     label: "NVIDIA NIM",
     baseUrl: "https://integrate.api.nvidia.com/v1",
     hintKey: "providerNvidiaHint",
     defaultModel: "nvidia/nemotron-3-ultra-550b-a55b",
+  },
+  {
+    id: "kilo",
+    label: "Kilo Gateway",
+    baseUrl: "",
+    hintKey: "providerKiloHint",
+    defaultModel: "kilo-auto/free",
   },
 ];
 
@@ -40,7 +43,11 @@ export function isProviderId(value: string): value is ProviderId {
 }
 
 export function providerPreset(id: string): ProviderPreset {
-  return PROVIDER_PRESETS.find((preset) => preset.id === id) ?? PROVIDER_PRESETS[0];
+  return (
+    PROVIDER_PRESETS.find((preset) => preset.id === id) ??
+    PROVIDER_PRESETS.find((preset) => preset.id === DEFAULT_PROVIDER_ID) ??
+    PROVIDER_PRESETS[0]
+  );
 }
 
 /** Catalog rows are scoped per provider so switching never shows stale models. */

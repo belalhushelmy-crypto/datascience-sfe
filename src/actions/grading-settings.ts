@@ -10,7 +10,7 @@ import {
   ensureModelCatalog,
   invalidateModelCatalogCache,
 } from "@/lib/grading/catalog";
-import { isProviderId, providerPreset } from "@/lib/grading/providers";
+import { DEFAULT_PROVIDER_ID, isProviderId, providerPreset } from "@/lib/grading/providers";
 import type { GradingMode } from "@/lib/grading/fallback-core";
 import type { GradingSettingsState } from "@/lib/types";
 
@@ -148,7 +148,7 @@ export async function saveAiProviderAction(
     return { status: "error", error: t("errors.forbidden") };
   }
 
-  const provider = String(formData.get("provider") ?? "kilo").trim();
+  const provider = String(formData.get("provider") ?? DEFAULT_PROVIDER_ID).trim();
   if (!isProviderId(provider)) {
     return { status: "error", error: t("errors.invalid") };
   }

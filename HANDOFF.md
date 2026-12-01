@@ -182,8 +182,8 @@ tests/unit/                                csv-export, similarity
 5. **AI grading**: OpenAI-compatible, server-only, structured JSON re-validated
    with zod, score clamped to `0..max_score`, durable `grading_jobs` queue plus
    `/api/cron/grading` (Bearer `CRON_SECRET`, daily 03:00 via `vercel.json`).
-   The admin-only **AI provider** card offers **Kilo Gateway** and **NVIDIA
-   NIM**, stores the selected provider and its base URL, and keeps one encrypted
+   The admin-only **AI provider** card offers **NVIDIA NIM** (the default) and
+   **Kilo Gateway**, stores the selected provider and its base URL, and keeps one encrypted
    key per provider (`ai_provider_settings` rows `api_key:kilo` and
    `api_key:nvidia`). The stored key for the active provider is used before the
    environment keys, which remain as fallback. The model catalog is scoped per
