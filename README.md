@@ -286,7 +286,8 @@ Notes:
 | `NEXT_PUBLIC_SUPABASE_URL`      | client + server        | Supabase project URL                                 |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | client + server        | Public key, RLS enforced                             |
 | `SUPABASE_SERVICE_ROLE_KEY`     | **server only**        | Admin user creation/reset; bypasses RLS              |
-| `AI_API_KEY`                    | **server only**        | OpenAI-compatible grading key; empty = grade manually |
+| `AI_API_KEY_2`                  | **server only**        | Preferred AI key; takes precedence when set           |
+| `AI_API_KEY`                    | **server only**        | Original AI key; used as fallback if `AI_API_KEY_2` fails |
 | `AI_BASE_URL`                   | **server only**        | OpenAI-compatible base URL, default `https://ai-gateway.kilo.ai/api/v1` |
 | `AI_MODEL`                      | **server only**        | Default model id, `kilo-auto/free`                   |
 | `AI_MOCK`                       | development only       | `1` = deterministic fake grader when no key is set   |

@@ -182,6 +182,8 @@ tests/unit/                                csv-export, similarity
 5. **AI grading**: OpenAI-compatible, server-only, structured JSON re-validated
    with zod, score clamped to `0..max_score`, durable `grading_jobs` queue plus
    `/api/cron/grading` (Bearer `CRON_SECRET`, daily 03:00 via `vercel.json`).
+   `AI_API_KEY_2` takes precedence over `AI_API_KEY`, which stays as automatic
+   fallback when the preferred key fails.
 6. **Storage**: text submissions have `file_path = NULL`; only file uploads get
    signed URLs. Materials bucket is private, 50 MB, paths `<session_id>/<file>`.
 7. **Notebooks are never auto-published.** Publishing to the public GitHub repo

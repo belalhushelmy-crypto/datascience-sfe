@@ -17,7 +17,10 @@ const DEFAULT_BASE_URL = "https://ai-gateway.kilo.ai/api/v1";
 const DEFAULT_TIMEOUT_MS = 30_000;
 
 export type ProviderConfig = {
+  /** Primary key: AI_API_KEY_2 when set, otherwise the legacy AI_API_KEY. */
   apiKey: string | null;
+  /** Remaining keys tried in order when the primary one fails. */
+  fallbackKeys: string[];
   baseUrl: string | null;
   model: string;
   mock: boolean;
@@ -32,16 +35,19 @@ function timeoutMs(): number {
 }
 
 export function providerConfig(): ProviderConfig {
-  const apiKey = (process.env.AI_API_KEY ?? "").trim();
+  const preferred = (process.env.AI_API_KEY_2 ?? "").trim();
+  const legacy = (process.env.AI_API_KEY ?? "").trim();
+  const keys = [preferred, legacy].filter((key) => key.length > 0);
   const baseUrl = (process.env.AI_BASE_URL ?? DEFAULT_BASE_URL).trim();
   const model = (process.env.AI_MODEL ?? "").trim() || DEFAULT_MODEL;
   const mock =
-    !apiKey &&
+    keys.length === 0 &&
     process.env.AI_MOCK === "1" &&
     process.env.NODE_ENV !== "production";
 
   return {
-    apiKey: apiKey || null,
+    apiKey: keys[0] ?? null,
+    fallbackKeys: keys.slice(1),
     baseUrl: baseUrl || null,
     model: mock ? "mock" : model,
     mock,
@@ -206,7 +212,7 @@ export async function callModel(
 
   const config = providerConfig();
   if (!config.apiKey) {
-    throw new GradingError("config", "AI_API_KEY is not configured.", {
+    throw new GradingError("config", "No AI API key is configured.", {
       fatal: true,
     });
   }
@@ -241,40 +247,58 @@ export async function callModel(
 
   const url = `${config.baseUrl.replace(/\/$/, "")}/chat/completions`;
 
-  let response: Response;
-  try {
-    response = await fetch(url, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        authorization: `Bearer ${config.apiKey}`,
-      },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(timeoutMs()),
-      cache: "no-store",
-    });
-  } catch (error) {
-    const isTimeout =
-      error instanceof Error &&
-      (error.name === "TimeoutError" || error.name === "AbortError");
-    throw new GradingError(
-      isTimeout ? "timeout" : "api",
-      isTimeout
-        ? "The grading model did not answer in time."
-        : "Could not reach the AI gateway.",
-      { model: model.id },
-    );
-  }
+  const keys = [config.apiKey, ...config.fallbackKeys].filter(
+    (key): key is string => Boolean(key),
+  );
+  let response: Response | null = null;
+  let lastError: GradingError | null = null;
 
-  if (!response.ok) {
+  for (const apiKey of keys) {
+    try {
+      response = await fetch(url, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(timeoutMs()),
+        cache: "no-store",
+      });
+    } catch (error) {
+      const isTimeout =
+        error instanceof Error &&
+        (error.name === "TimeoutError" || error.name === "AbortError");
+      lastError = new GradingError(
+        isTimeout ? "timeout" : "api",
+        isTimeout
+          ? "The grading model did not answer in time."
+          : "Could not reach the AI gateway.",
+        { model: model.id },
+      );
+      continue;
+    }
+
+    if (response.ok) break;
+
     const bodyText = await response.text().catch(() => "");
     console.error(
       `[grading] ${model.id} returned ${response.status}: ${bodyText.slice(0, 300)}`,
     );
-    throw classifyHttpFailure(
+    lastError = classifyHttpFailure(
       response.status,
       bodyText,
       response.headers.get("retry-after"),
+    );
+    // A malformed request will fail identically on every key.
+    if (lastError.code === "request") break;
+    response = null;
+  }
+
+  if (!response) {
+    throw (
+      lastError ??
+      new GradingError("api", "Could not reach the AI gateway.", { model: model.id })
     );
   }
 
