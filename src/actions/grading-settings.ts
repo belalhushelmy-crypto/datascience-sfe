@@ -227,6 +227,8 @@ export async function saveAiProviderAction(
     return {
       status: "success",
       message: t("providerSavedNoModels", { provider: providerPreset(provider).label }),
+      provider,
+      baseUrl,
     };
   }
 
@@ -236,5 +238,7 @@ export async function saveAiProviderAction(
       provider: providerPreset(provider).label,
       count: modelCount,
     }),
+    provider,
+    baseUrl,
   };
 }

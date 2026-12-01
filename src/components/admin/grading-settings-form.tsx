@@ -77,6 +77,12 @@ export function GradingSettingsForm({
     if (keyState.status === "success") {
       setApiKey("");
       setClearKey(false);
+      if (keyState.provider) {
+        setProvider(keyState.provider);
+        setBaseUrl(
+          keyState.baseUrl ?? providerPreset(keyState.provider).baseUrl,
+        );
+      }
     }
   }, [keyState]);
 

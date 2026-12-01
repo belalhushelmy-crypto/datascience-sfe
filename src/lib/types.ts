@@ -163,7 +163,12 @@ export type GradeState =
 export type GradingSettingsState =
   | { status: "idle" }
   | { status: "error"; error: string }
-  | { status: "success"; message: string };
+  | {
+      status: "success";
+      message: string;
+      provider?: string;
+      baseUrl?: string | null;
+    };
 
 export type SubmitAssignmentState =
   | { status: "idle" }
