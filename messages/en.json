@@ -966,6 +966,7 @@
       "saveProvider": "Save provider",
       "savingApiKey": "Saving…",
       "providerSaved": "Saved {provider}. Loading its models…",
+      "providerSavedCount": "Saved {provider}. Loaded {count} models.",
       "providerSavedNoModels": "Saved {provider}, but no models were found. Check the base URL and API key, then refresh the catalog.",
       "filterProvider": "Filter models by provider",
       "allProviders": "All providers",

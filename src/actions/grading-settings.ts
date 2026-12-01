@@ -199,23 +199,63 @@ export async function saveAiProviderAction(
 
   invalidateModelCatalogCache();
 
+  const switched = previous.provider !== provider;
   // A model id belongs to the previous provider. On a switch, seed the new
   // provider's default (Kilo has none because it uses its auto-router).
-  if (previous.provider !== provider) {
+  let preferredModel = switched
+    ? (providerPreset(provider).defaultModel ?? null)
+    : null;
+
+  // Non-Kilo catalogs are small, so load them here and let the page refresh
+  // show the models immediately. Kilo's catalog is fetched by the page when
+  // it is stale, keeping this save fast.
+  let modelCount = 0;
+  if (provider !== "kilo") {
+    try {
+      const models = await ensureModelCatalog(true);
+      modelCount = models.length;
+      if (preferredModel && !models.some((model) => model.id === preferredModel)) {
+        preferredModel = null;
+      }
+    } catch (error) {
+      console.error(
+        "saveAiProviderAction catalog refresh failed:",
+        error instanceof Error ? error.message : error,
+      );
+    }
+  }
+
+  if (switched) {
     await createAdminClient()
       .from("grading_settings")
-      .update({ preferred_model: providerPreset(provider).defaultModel ?? null })
+      .update({ preferred_model: preferredModel })
       .eq("id", 1);
   }
 
-  // The client refreshes the page so the slow catalog fetch never blocks this
-  // action response (which used to leave the save button stuck on slow providers).
+  revalidatePath(`/${locale}/admin/grading`);
   revalidatePath(`/${locale}/admin/assignments`);
+
+  if (provider !== "kilo" && modelCount === 0) {
+    return {
+      status: "success",
+      message: t("providerSavedNoModels", { provider: providerPreset(provider).label }),
+      provider,
+      baseUrl,
+      preferredModel,
+    };
+  }
 
   return {
     status: "success",
-    message: t("providerSaved", { provider: providerPreset(provider).label }),
+    message:
+      provider === "kilo"
+        ? t("providerSaved", { provider: providerPreset(provider).label })
+        : t("providerSavedCount", {
+            provider: providerPreset(provider).label,
+            count: modelCount,
+          }),
     provider,
     baseUrl,
+    preferredModel,
   };
 }

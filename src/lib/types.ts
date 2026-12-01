@@ -168,6 +168,7 @@ export type GradingSettingsState =
       message: string;
       provider?: string;
       baseUrl?: string | null;
+      preferredModel?: string | null;
     };
 
 export type SubmitAssignmentState =

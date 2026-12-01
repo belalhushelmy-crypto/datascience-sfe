@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useMemo, useRef, useState } from "react";
+import { useActionState, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {
@@ -66,7 +66,6 @@ export function GradingSettingsForm({
   const [apiKey, setApiKey] = useState("");
   const [clearKey, setClearKey] = useState(false);
   const [providerFormVersion, setProviderFormVersion] = useState(0);
-  const refreshFormRef = useRef<HTMLFormElement>(null);
   const [state, formAction, pending] = useActionState(saveGradingSettingsAction, initial);
   const [refreshState, refreshAction, refreshPending] = useActionState(refreshGradingModelsAction, initial);
   const [keyState, keyAction] = useActionState(saveAiProviderAction, initial);
@@ -85,18 +84,16 @@ export function GradingSettingsForm({
         // The action seeds this default in the database on a switch; mirror it
         // here so the settings form and the model dropdown stay in sync.
         if (switched) {
-          setPreferred(providerPreset(keyState.provider).defaultModel ?? "");
+          setPreferred(
+            keyState.preferredModel ??
+              providerPreset(keyState.provider).defaultModel ??
+              "",
+          );
         }
       }
-      // Fetch the new provider's catalog in its own request. Keeping it out of
-      // the save action stops large catalogs from blocking the save button.
-      refreshFormRef.current?.requestSubmit();
+      router.refresh();
     }
-  }, [keyState]);
-
-  useEffect(() => {
-    if (refreshState.status === "success") router.refresh();
-  }, [refreshState, router]);
+  }, [keyState, router]);
 
   const freeModels = useMemo(
     () => models.filter((model) => model.isFree).sort((a, b) => a.id.localeCompare(b.id)),
@@ -384,7 +381,7 @@ export function GradingSettingsForm({
               date: catalogUpdatedAt ? new Date(catalogUpdatedAt).toLocaleString() : t("never"),
             })}
           </p>
-          <form action={refreshAction} ref={refreshFormRef}>
+          <form action={refreshAction}>
             <input type="hidden" name="locale" value={locale} />
             <button type="submit" disabled={refreshPending} className={buttonSecondary}>
               {refreshPending ? t("refreshing") : t("refresh")}
