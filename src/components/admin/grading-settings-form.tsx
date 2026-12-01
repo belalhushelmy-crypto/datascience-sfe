@@ -63,6 +63,7 @@ export function GradingSettingsForm({
   const [providerFilter, setProviderFilter] = useState("all");
   const [apiKey, setApiKey] = useState("");
   const [clearKey, setClearKey] = useState(false);
+  const [providerFormVersion, setProviderFormVersion] = useState(0);
   const [state, formAction, pending] = useActionState(saveGradingSettingsAction, initial);
   const [refreshState, refreshAction, refreshPending] = useActionState(refreshGradingModelsAction, initial);
   const [keyState, keyAction] = useActionState(saveAiProviderAction, initial);
@@ -71,6 +72,7 @@ export function GradingSettingsForm({
     if (keyState.status === "success") {
       setApiKey("");
       setClearKey(false);
+      setProviderFormVersion((version) => version + 1);
       if (keyState.provider) {
         setProvider(keyState.provider);
         setBaseUrl(
@@ -265,7 +267,7 @@ export function GradingSettingsForm({
       {isAdmin ? (
         <Card>
           <CardHeader title={t("providerTitle")} description={t("providerHint")} />
-          <form action={keyAction} className="space-y-4 p-5">
+          <form key={providerFormVersion} action={keyAction} className="space-y-4 p-5">
             <input type="hidden" name="locale" value={locale} />
 
             <div>
