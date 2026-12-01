@@ -614,6 +614,8 @@
       "createSubtitle": "Describe the task and the rubric the AI should grade against.",
       "titleLabel": "Title",
       "titlePlaceholder": "Assignment 3 · Loops",
+      "session": "Session (materials used as AI grading reference)",
+      "noSession": "No session",
       "descriptionLabel": "Task (optional)",
       "descriptionPlaceholder": "What should the program do?",
       "rubricLabel": "Rubric",

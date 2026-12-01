@@ -27,7 +27,7 @@ export default async function AdminAssignmentsPage({ params }: { params: Promise
   const t = await getTranslations("admin.assignments");
 
   const supabase = await createClient();
-  const [assignmentsResult, overviewResult] = await Promise.all([
+  const [assignmentsResult, overviewResult, sessionsResult] = await Promise.all([
     supabase
       .from("assignments")
       .select("id, title, description, deadline, max_score, allow_resubmit")
@@ -35,6 +35,12 @@ export default async function AdminAssignmentsPage({ params }: { params: Promise
       .order("created_at", { ascending: false })
       .returns<AssignmentRow[]>(),
     supabase.rpc("admin_assignment_overview"),
+    supabase
+      .from("sessions")
+      .select("id, title")
+      .order("session_date", { ascending: false })
+      .limit(100)
+      .returns<Array<{ id: string; title: string }>>(),
   ]);
 
   const overviewById = new Map(
@@ -63,7 +69,7 @@ export default async function AdminAssignmentsPage({ params }: { params: Promise
         description={t("subtitle")}
         action={
           <FormDialog trigger={t("createTitle")} title={t("createTitle")} description={t("createSubtitle")} wide>
-            <AssignmentForm locale={locale} mode="create" />
+            <AssignmentForm locale={locale} mode="create" sessions={sessionsResult.data ?? []} />
           </FormDialog>
         }
       />

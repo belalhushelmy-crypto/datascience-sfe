@@ -18,6 +18,7 @@ const DEFAULT_FILE_FORMATS = [
 
 export type AssignmentFormValues = {
   id?: string;
+  session_id?: string | null;
   title?: string;
   description?: string;
   rubric?: string;
@@ -43,10 +44,12 @@ export function AssignmentForm({
   locale,
   mode,
   assignment,
+  sessions = [],
 }: {
   locale: string;
   mode: "create" | "edit";
   assignment?: AssignmentFormValues;
+  sessions?: Array<{ id: string; title: string }>;
 }) {
   const t = useTranslations("admin.assignments");
   const te = useTranslations("admin.assignment");
@@ -81,6 +84,25 @@ export function AssignmentForm({
             placeholder={t("titlePlaceholder")}
             className={inputClass}
           />
+        </div>
+
+        <div>
+          <label htmlFor={`${idPrefix}-session`} className={labelClass}>
+            {t("session")}
+          </label>
+          <select
+            id={`${idPrefix}-session`}
+            name="session_id"
+            defaultValue={assignment?.session_id ?? ""}
+            className={inputClass}
+          >
+            <option value="">{t("noSession")}</option>
+            {sessions.map((session) => (
+              <option key={session.id} value={session.id}>
+                {session.title}
+              </option>
+            ))}
+          </select>
         </div>
 
         <div>

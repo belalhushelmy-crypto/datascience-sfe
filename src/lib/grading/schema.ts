@@ -45,6 +45,8 @@ export type GradingInput = {
   maxScore: number;
   code: string;
   fileName?: string | null;
+  /** CSV data from the session materials, used as reference for grading. */
+  referenceData?: string | null;
 };
 
 function normalizeIssues(value: string[] | string | null | undefined): string[] {

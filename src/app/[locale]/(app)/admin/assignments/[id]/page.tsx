@@ -21,6 +21,7 @@ export const maxDuration = 60;
 
 type AssignmentRow = {
   id: string;
+  session_id: string | null;
   title: string;
   description: string;
   rubric: string;
@@ -67,11 +68,11 @@ export default async function AdminAssignmentPage({ params }: { params: Promise<
 
   const supabase = await createClient();
 
-  const [assignmentResult, submissionsResult, overviewResult, similarityResult] = await Promise.all([
+  const [assignmentResult, submissionsResult, overviewResult, similarityResult, sessionsResult] = await Promise.all([
     supabase
       .from("assignments")
       .select(
-        "id, title, description, rubric, expected_output, deadline, max_score, allow_resubmit, similarity_checked_at, allowed_submission_types, allowed_file_extensions, allow_any_file_extension, require_feedback_approval",
+        "id, session_id, title, description, rubric, expected_output, deadline, max_score, allow_resubmit, similarity_checked_at, allowed_submission_types, allowed_file_extensions, allow_any_file_extension, require_feedback_approval",
       )
       .eq("id", parsedId.data)
       .maybeSingle()
@@ -91,6 +92,12 @@ export default async function AdminAssignmentPage({ params }: { params: Promise<
     })(),
     supabase.rpc("admin_assignment_overview"),
     supabase.rpc("admin_similarity_pairs", { p_assignment: parsedId.data }),
+    supabase
+      .from("sessions")
+      .select("id, title")
+      .order("session_date", { ascending: false })
+      .limit(100)
+      .returns<Array<{ id: string; title: string }>>(),
   ]);
 
   const assignment = assignmentResult.data;
@@ -286,6 +293,7 @@ export default async function AdminAssignmentPage({ params }: { params: Promise<
             mode="edit"
             assignment={{
               id: assignment.id,
+              session_id: assignment.session_id,
               title: assignment.title,
               description: assignment.description,
               rubric: assignment.rubric,
@@ -298,6 +306,7 @@ export default async function AdminAssignmentPage({ params }: { params: Promise<
               allow_any_file_extension: assignment.allow_any_file_extension ?? true,
               require_feedback_approval: assignment.require_feedback_approval ?? true,
             }}
+            sessions={sessionsResult.data ?? []}
           />
         </FormDialog>
 

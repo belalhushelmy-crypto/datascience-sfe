@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { MATERIAL_BUCKET } from "@/lib/materials";
 import type { SubmissionStatus } from "@/lib/types";
 import {
   GradingError,
@@ -83,8 +84,51 @@ type SubmissionRow = {
     rubric: string;
     expected_output: string | null;
     max_score: number | string;
+    session_id: string | null;
   } | null;
 };
+
+const MAX_REFERENCE_CHARS = 12_000;
+
+/** Read CSV files attached to the assignment's session as grading reference. */
+async function loadSessionCsvReferences(
+  admin: SupabaseClient,
+  sessionId: string | null,
+): Promise<string | null> {
+  if (!sessionId) return null;
+
+  const { data: materials, error } = await admin
+    .from("session_materials")
+    .select("title, file_path")
+    .eq("session_id", sessionId)
+    .eq("type", "file")
+    .limit(10)
+    .returns<Array<{ title: string; file_path: string | null }>>();
+
+  if (error || !materials?.length) return null;
+
+  const chunks: string[] = [];
+  let used = 0;
+  for (const material of materials) {
+    if (chunks.length >= 3 || used >= MAX_REFERENCE_CHARS) break;
+    const path = material.file_path;
+    if (!path || !path.toLowerCase().endsWith(".csv")) continue;
+
+    const { data: blob, error: downloadError } = await admin.storage
+      .from(MATERIAL_BUCKET)
+      .download(path);
+    if (downloadError || !blob) continue;
+
+    const remaining = MAX_REFERENCE_CHARS - used;
+    if (remaining <= 0) break;
+    const text = await blob.text();
+    const chunk = `File: ${material.title}\n${text.slice(0, remaining)}`;
+    chunks.push(chunk);
+    used += chunk.length;
+  }
+
+  return chunks.length > 0 ? chunks.join("\n\n---\n\n") : null;
+}
 
 export type GradeFailure =
   | "notFound"
@@ -383,7 +427,7 @@ async function runJob(
   const { data: submission, error } = await admin
     .from("submissions")
     .select(
-      "id, code_text, file_path, status, final_score, ai_score, graded_by, ai_model, ai_provider, ai_graded_at, grading_attempts, grading_locked_at, grading_error, assignments(title, description, rubric, expected_output, max_score)",
+      "id, code_text, file_path, status, final_score, ai_score, graded_by, ai_model, ai_provider, ai_graded_at, grading_attempts, grading_locked_at, grading_error, assignments(title, description, rubric, expected_output, max_score, session_id)",
     )
     .eq("id", job.submission_id)
     .maybeSingle()
@@ -442,6 +486,7 @@ async function runJob(
 
   const assignment = submission.assignments;
   const maxScore = toNumber(assignment.max_score) ?? 100;
+  const referenceData = await loadSessionCsvReferences(admin, assignment.session_id);
   const input = {
     title: assignment.title,
     description: assignment.description,
@@ -450,6 +495,7 @@ async function runJob(
     maxScore,
     code: submission.code_text,
     fileName: submission.file_path?.split("/").pop() ?? null,
+    referenceData,
   };
 
   const config = providerConfig();
