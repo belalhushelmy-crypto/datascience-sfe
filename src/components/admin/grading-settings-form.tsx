@@ -76,20 +76,13 @@ export function GradingSettingsForm({
       setClearKey(false);
       setProviderFormVersion((version) => version + 1);
       if (keyState.provider) {
-        const switched = keyState.provider !== provider;
         setProvider(keyState.provider);
         setBaseUrl(
           keyState.baseUrl ?? providerPreset(keyState.provider).baseUrl,
         );
-        // The action seeds this default in the database on a switch; mirror it
-        // here so the settings form and the model dropdown stay in sync.
-        if (switched) {
-          setPreferred(
-            keyState.preferredModel ??
-              providerPreset(keyState.provider).defaultModel ??
-              "",
-          );
-        }
+        // Mirror the model the action stored so the dropdown and the saved
+        // settings never point at different providers.
+        setPreferred(keyState.preferredModel ?? "");
       }
       router.refresh();
     }

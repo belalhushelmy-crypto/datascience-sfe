@@ -186,6 +186,7 @@ async function readCatalog(
       "id, display_name, provider, is_free, supports_json_mode, supports_structured, output_modalities, context_length, max_completion_tokens, pricing_prompt, pricing_completion, pricing_request, available",
     )
     .eq("catalog_source", source)
+    .eq("available", true)
     .order("is_free", { ascending: false })
     .order("display_name", { ascending: true })
     .returns<ModelRow[]>();

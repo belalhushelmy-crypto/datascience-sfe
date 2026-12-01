@@ -199,12 +199,20 @@ export async function saveAiProviderAction(
 
   invalidateModelCatalogCache();
 
+  const admin = createAdminClient();
+  const { data: currentSettings } = await admin
+    .from("grading_settings")
+    .select("preferred_model")
+    .eq("id", 1)
+    .maybeSingle<{ preferred_model: string | null }>();
+  const currentPreferred = currentSettings?.preferred_model ?? null;
   const switched = previous.provider !== provider;
+
   // A model id belongs to the previous provider. On a switch, seed the new
   // provider's default (Kilo has none because it uses its auto-router).
   let preferredModel = switched
     ? (providerPreset(provider).defaultModel ?? null)
-    : null;
+    : currentPreferred;
 
   // Non-Kilo catalogs are small, so load them here and let the page refresh
   // show the models immediately. Kilo's catalog is fetched by the page when
@@ -225,8 +233,8 @@ export async function saveAiProviderAction(
     }
   }
 
-  if (switched) {
-    await createAdminClient()
+  if (preferredModel !== currentPreferred) {
+    await admin
       .from("grading_settings")
       .update({ preferred_model: preferredModel })
       .eq("id", 1);
