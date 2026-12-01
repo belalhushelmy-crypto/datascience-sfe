@@ -287,7 +287,7 @@ export function GradingSettingsForm({
               >
                 {PROVIDER_PRESETS.map((preset) => (
                   <option key={preset.id} value={preset.id}>
-                    {preset.label}
+                    {preset.labelKey ? t(preset.labelKey) : preset.label}
                   </option>
                 ))}
               </select>

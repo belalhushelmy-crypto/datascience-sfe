@@ -17,6 +17,8 @@ export type ProviderId =
 export type ProviderPreset = {
   id: ProviderId;
   label: string;
+  /** Optional i18n key when the label itself needs translating. */
+  labelKey?: string;
   /** Empty for Kilo (its catalog URL is fixed) and for a custom endpoint. */
   baseUrl: string;
   /** i18n key under `admin.grading` for the short description. */
@@ -75,6 +77,7 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
   {
     id: "custom",
     label: "Custom",
+    labelKey: "providerCustomLabel",
     baseUrl: "",
     hintKey: "providerCustomHint",
   },

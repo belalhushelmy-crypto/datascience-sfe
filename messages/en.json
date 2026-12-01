@@ -944,6 +944,7 @@
       "providerTitle": "AI provider (admin only)",
       "providerHint": "Choose where grading models come from. The saved key is used before the environment key.",
       "providerLabel": "Provider",
+      "providerCustomLabel": "Custom",
       "providerKiloHint": "Kilo gateway. Free models are the only automatic fallback.",
       "providerOpenRouterHint": "OpenRouter — one key for many model vendors.",
       "providerGroqHint": "Groq — very fast inference.",

@@ -944,6 +944,7 @@
       "providerTitle": "مزوّد الذكاء الاصطناعي (للأدمن فقط)",
       "providerHint": "اختر مصدر نماذج التصحيح. المفتاح المحفوظ يُستخدم قبل مفتاح البيئة.",
       "providerLabel": "المزوّد",
+      "providerCustomLabel": "مخصّص",
       "providerKiloHint": "بوابة Kilo. النماذج المجانية فقط هي البديل التلقائي.",
       "providerOpenRouterHint": "OpenRouter — مفتاح واحد لعدة شركات نماذج.",
       "providerGroqHint": "Groq — استجابة سريعة جداً.",
