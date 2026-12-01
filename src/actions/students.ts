@@ -352,6 +352,18 @@ export async function assignGradingTeacherAction(
   }
 
   const admin = createAdminClient();
+
+  // Admins are staff too and may be assigned as a grading teacher.
+  if (teacherId) {
+    const { data: assignee, error: assigneeError } = await admin
+      .from("profiles")
+      .select("role")
+      .eq("id", teacherId)
+      .maybeSingle();
+    if (assigneeError || !assignee || (assignee.role !== "admin" && assignee.role !== "teacher")) {
+      return { status: "error", error: t("errors.invalid") };
+    }
+  }
   const { error } = await admin
     .from("profiles")
     .update({ grading_teacher_id: teacherId || null })

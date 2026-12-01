@@ -72,7 +72,7 @@ export default async function AdminStudentsPage({
   const { data: teacherRows } = await supabase
     .from("profiles")
     .select("id, full_name, display_name")
-    .eq("role", "teacher")
+    .in("role", ["teacher", "admin"])
     .order("display_name")
     .returns<Array<{ id: string; full_name: string; display_name: string }>>();
   const teachers = (teacherRows ?? []).map((row) => ({

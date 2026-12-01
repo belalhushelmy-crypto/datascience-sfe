@@ -97,7 +97,7 @@ written here** — ask the user or read them from their password manager.
 ## 4. Commands
 
 ```bash
-cd /home/belal/projects/cs-sessions-hub
+cd /home/belal/Projects/projects/cs-sessions-hub
 
 npm ci                 # clean install (lockfile is fixed)
 npm run dev            # http://localhost:3000 (needs .env.local)
