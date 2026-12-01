@@ -14,6 +14,8 @@ export type ProviderPreset = {
   baseUrl: string;
   /** i18n key under `admin.grading` for the short description. */
   hintKey: string;
+  /** Model selected when switching to this provider, if it has no auto-router. */
+  defaultModel?: string;
 };
 
 export const PROVIDER_PRESETS: ProviderPreset[] = [
@@ -28,6 +30,7 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
     label: "NVIDIA NIM",
     baseUrl: "https://integrate.api.nvidia.com/v1",
     hintKey: "providerNvidiaHint",
+    defaultModel: "nvidia/nemotron-3-ultra-550b-a55b",
   },
 ];
 

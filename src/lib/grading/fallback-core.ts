@@ -78,6 +78,9 @@ export function buildModelPlan(input: PlanInput): PlanModel[] {
     .sort(rankModels);
 
   if (input.mode === "auto_free") {
+    // Kilo has a dedicated auto-router. Other providers do not, so honour the
+    // admin's preferred model before the ranked free fallbacks.
+    if (!autoFree && preferred?.isFree) push(preferred);
     push(autoFree);
     freeRest.forEach(push);
   } else if (input.mode === "manual_free") {

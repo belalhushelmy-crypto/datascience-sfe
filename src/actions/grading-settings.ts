@@ -199,11 +199,12 @@ export async function saveAiProviderAction(
 
   invalidateModelCatalogCache();
 
-  // A model id belongs to the previous provider; clear it on a switch.
+  // A model id belongs to the previous provider. On a switch, seed the new
+  // provider's default (Kilo has none because it uses its auto-router).
   if (previous.provider !== provider) {
     await createAdminClient()
       .from("grading_settings")
-      .update({ preferred_model: null })
+      .update({ preferred_model: providerPreset(provider).defaultModel ?? null })
       .eq("id", 1);
   }
 
