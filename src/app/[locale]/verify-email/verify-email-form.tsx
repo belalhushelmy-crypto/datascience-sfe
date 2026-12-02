@@ -1,63 +1,34 @@
 "use client";
 
-import { useActionState, useState, useEffect } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { verifyOtpAction } from "./actions";
 import type { VerifyOtpState } from "@/lib/types";
-import { Alert, inputClass } from "@/components/ui";
+import { Alert } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import Link from "next/link";
 
-// Support both 6 and 8 digit OTPs (Supabase default is 6, can be configured to 8)
+// Supabase OTPs are 6 digits by default and can be configured to 8. Accept
+// both: the slots are purely visual, the real value is one plain input.
 const OTP_LENGTH = 8;
+const MIN_OTP_LENGTH = 6;
 
 const initialState: VerifyOtpState = { status: "idle" };
 
 export function VerifyEmailForm({ locale, email }: { locale: string; email: string }) {
   const t = useTranslations("auth");
   const [state, formAction] = useActionState(verifyOtpAction, initialState);
-  const [otp, setOtp] = useState<string[]>(Array(OTP_LENGTH).fill(""));
-  const [focusedIndex, setFocusedIndex] = useState(0);
+  const [otp, setOtp] = useState("");
+  const [focused, setFocused] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [resendError, setResendError] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
-  function handleChange(index: number, value: string) {
-    const newOtp = [...otp];
-    newOtp[index] = value.slice(0, 1);
-    setOtp(newOtp);
-
-    if (value && index < OTP_LENGTH - 1) {
-      const nextInput = document.getElementById(`otp-${index + 1}`) as HTMLInputElement | null;
-      nextInput?.focus();
-    }
+  function handleChange(value: string) {
+    // Mobile keyboards and SMS autofill can insert several digits at once, so
+    // strip everything that is not a digit instead of keeping only one char.
+    setOtp(value.replace(/\D/g, "").slice(0, OTP_LENGTH));
   }
-
-  function handleKeyDown(index: number, e: React.KeyboardEvent<HTMLInputElement>) {
-    if (e.key === "Backspace" && !otp[index] && index > 0) {
-      const prevInput = document.getElementById(`otp-${index - 1}`) as HTMLInputElement | null;
-      prevInput?.focus();
-    } else if (e.key === "ArrowLeft" && index > 0) {
-      const prevInput = document.getElementById(`otp-${index - 1}`) as HTMLInputElement | null;
-      prevInput?.focus();
-    } else if (e.key === "ArrowRight" && index < OTP_LENGTH - 1) {
-      const nextInput = document.getElementById(`otp-${index + 1}`) as HTMLInputElement | null;
-      nextInput?.focus();
-    }
-  }
-
-  function handlePaste(e: React.ClipboardEvent<HTMLInputElement>) {
-    e.preventDefault();
-    const pasted = e.clipboardData.getData("text").slice(0, OTP_LENGTH);
-    if (/^\d{6,8}$/.test(pasted)) {
-      const newOtp = [...pasted.split(""), ...Array(OTP_LENGTH - pasted.length).fill("")];
-      setOtp(newOtp);
-      const lastInput = document.getElementById(`otp-${pasted.length - 1}`) as HTMLInputElement | null;
-      lastInput?.focus();
-    }
-  }
-
-  // Hidden input to inject the combined OTP token into form submission
-  const tokenValue = otp.join("");
 
   async function handleResend() {
     if (resendCooldown > 0) return;
@@ -112,37 +83,80 @@ export function VerifyEmailForm({ locale, email }: { locale: string; email: stri
     }
   }, [email]);
 
+  // A rejected code is almost always a typo: clear it and put the cursor back
+  // in the field so the student can retype without dismissing the keyboard.
+  useEffect(() => {
+    if (state.status === "error") {
+      setOtp("");
+      inputRef.current?.focus();
+    }
+  }, [state]);
+
+  const complete = otp.length >= MIN_OTP_LENGTH;
+  const activeIndex = Math.min(otp.length, OTP_LENGTH - 1);
+
   return (
     <form action={formAction} className="mt-8 space-y-4">
       <input type="hidden" name="locale" value={locale} />
       <input type="hidden" name="email" value={email} />
-      <input type="hidden" name="token" value={tokenValue} />
 
-      <div className="flex gap-2" role="group" aria-label={t("otpLabel")}>
-        {Array.from({ length: OTP_LENGTH }, (_, i) => (
+      <div>
+        <div className="relative">
+          {/* One real input keeps the native numeric keyboard, SMS autofill and
+              paste working on phones. The boxes below are only a display. */}
           <input
-            key={i}
-            id={`otp-${i}`}
+            ref={inputRef}
+            id="otp"
+            name="token"
             type="text"
+            value={otp}
+            onChange={(e) => handleChange(e.target.value)}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
             inputMode="numeric"
-            maxLength={1}
-            pattern="[0-9]"
+            pattern="[0-9]*"
             autoComplete="one-time-code"
-            value={otp[i]}
-            onChange={(e) => handleChange(i, e.target.value)}
-            onKeyDown={(e) => handleKeyDown(i, e)}
-            onPaste={handlePaste}
-            onFocus={() => setFocusedIndex(i)}
-            className={`${inputClass} w-10 h-12 text-center text-2xl font-mono`}
-            aria-label={`${t("digit")} ${i + 1}`}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            maxLength={OTP_LENGTH}
+            enterKeyHint="done"
             required
+            dir="ltr"
+            aria-label={t("otpLabel")}
+            className="absolute inset-0 z-10 h-full w-full cursor-text rounded-xl bg-transparent text-transparent caret-transparent outline-none"
           />
-        ))}
+
+          <div aria-hidden="true" dir="ltr" className="flex w-full items-center justify-center gap-1 sm:gap-2">
+            {Array.from({ length: OTP_LENGTH }, (_, i) => {
+              const char = otp[i] ?? "";
+              const isActive = focused && i === activeIndex;
+              return (
+                <div
+                  key={i}
+                  className={`flex h-12 min-w-0 flex-1 items-center justify-center rounded-xl border bg-[var(--glass-inset)] font-mono text-lg text-[var(--ink)] shadow-[inset_0_1px_0_rgb(255_255_255/0.04)] transition sm:h-14 sm:max-w-11 sm:text-xl ${
+                    isActive
+                      ? "border-bronze-400 ring-4 ring-bronze-500/15"
+                      : "border-[var(--line-strong)]"
+                  }`}
+                >
+                  {char}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+        <p className="mt-2 text-center text-xs text-[var(--ink-muted)]">{t("otpHint")}</p>
       </div>
 
       {state.status === "error" ? <Alert>{state.error}</Alert> : null}
 
-      <SubmitButton idle={t("verify")} pendingLabel={t("verifying")} className="w-full" disabled={tokenValue.length < 6} />
+      <SubmitButton
+        idle={t("verify")}
+        pendingLabel={t("verifying")}
+        className="w-full"
+        disabled={!complete}
+      />
 
       <div className="mt-4 text-center">
         <button

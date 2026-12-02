@@ -215,6 +215,9 @@ tests/unit/                                csv-export, similarity
   `/check-in` page + action + nav link.
 - OTP inputs accept 6–8 digits (paste, submit, validation) to match the project's
   8-digit setting.
+- Mobile OTP entry rebuilt as one real `inputMode="numeric"` field behind eight
+  display slots (no per-digit focus juggling, digits can no longer be clipped to
+  dots on narrow screens); login/password-change fields got a show/hide toggle.
 - `admin_points_overview` rebuilt on `student_points`; `student_points` execute
   revoked from `authenticated` (privacy) (migration 24).
 - Image/PDF submissions stay `pending` for manual review instead of `failed`.

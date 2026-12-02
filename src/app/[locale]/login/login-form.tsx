@@ -1,7 +1,8 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { useTranslations } from "next-intl";
+import { Eye, EyeOff } from "lucide-react";
 import { loginAction } from "./actions";
 import { Alert, inputClass, labelClass } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
@@ -10,6 +11,7 @@ import Link from "next/link";
 export function LoginForm({ locale, next }: { locale: string; next?: string }) {
   const t = useTranslations("auth");
   const [state, formAction] = useActionState(loginAction, { error: null });
+  const [showPassword, setShowPassword] = useState(false);
 
   return (
     <form action={formAction} className="mt-8 space-y-4">
@@ -41,17 +43,29 @@ export function LoginForm({ locale, next }: { locale: string; next?: string }) {
         <label htmlFor="password" className={labelClass}>
           {t("password")}
         </label>
-        <input
-          id="password"
-          name="password"
-          type="password"
-          required
-          autoComplete="current-password"
-          dir="ltr"
-          maxLength={200}
-          placeholder={t("passwordPlaceholder")}
-          className={inputClass}
-        />
+        <div className="relative">
+          <input
+            id="password"
+            name="password"
+            type={showPassword ? "text" : "password"}
+            required
+            autoComplete="current-password"
+            dir="ltr"
+            maxLength={200}
+            placeholder={t("passwordPlaceholder")}
+            className={`${inputClass} pe-12`}
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword((prev) => !prev)}
+            aria-label={showPassword ? t("hidePassword") : t("showPassword")}
+            aria-pressed={showPassword}
+            title={showPassword ? t("hidePassword") : t("showPassword")}
+            className="absolute inset-y-0 end-0 flex w-11 items-center justify-center rounded-e-xl text-[var(--ink-muted)] transition hover:text-[var(--ink)]"
+          >
+            {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+          </button>
+        </div>
       </div>
 
       {state.error ? <Alert>{state.error}</Alert> : null}

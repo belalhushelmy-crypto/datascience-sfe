@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { Eye, EyeOff } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Alert, inputClass, labelClass } from "@/components/ui";
 
@@ -21,6 +22,7 @@ export function PasswordChangeForm({ locale }: { locale: string }) {
   const [cooldown, setCooldown] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const [showPasswords, setShowPasswords] = useState(false);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
@@ -142,7 +144,7 @@ export function PasswordChangeForm({ locale }: { locale: string }) {
               id="verification_code"
               type="text"
               inputMode="numeric"
-              pattern="[0-9]{8}"
+              pattern="[0-9]{6,8}"
               maxLength={8}
               autoComplete="one-time-code"
               value={code}
@@ -170,15 +172,28 @@ export function PasswordChangeForm({ locale }: { locale: string }) {
                 <label htmlFor="new_password" className={labelClass}>
                   {ta("newPassword")}
                 </label>
-                <input
-                  id="new_password"
-                  type="password"
-                  required
-                  minLength={8}
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  className={inputClass}
-                />
+                <div className="relative">
+                  <input
+                    id="new_password"
+                    type={showPasswords ? "text" : "password"}
+                    required
+                    minLength={8}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    autoComplete="new-password"
+                    dir="ltr"
+                    className={`${inputClass} pe-12`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPasswords((prev) => !prev)}
+                    aria-label={showPasswords ? ta("hidePassword") : ta("showPassword")}
+                    aria-pressed={showPasswords}
+                    className="absolute inset-y-0 end-0 flex w-11 items-center justify-center text-[var(--ink-muted)] transition hover:text-[var(--ink)]"
+                  >
+                    {showPasswords ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+                  </button>
+                </div>
               </div>
               <div>
                 <label htmlFor="confirm_new_password" className={labelClass}>
@@ -186,11 +201,13 @@ export function PasswordChangeForm({ locale }: { locale: string }) {
                 </label>
                 <input
                   id="confirm_new_password"
-                  type="password"
+                  type={showPasswords ? "text" : "password"}
                   required
                   minLength={8}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
+                  autoComplete="new-password"
+                  dir="ltr"
                   className={inputClass}
                 />
               </div>

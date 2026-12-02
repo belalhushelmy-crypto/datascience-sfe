@@ -108,6 +108,7 @@
     "verifySubtitle": "We sent a 8-digit code to {email}. Enter it below.",
     "otpLabel": "Enter the 8-digit code",
     "digit": "Digit",
+    "otpHint": "Type the 8 digits from the email. Tap any box to open the number pad.",
     "verify": "Verify",
     "verifying": "Verifying your link",
     "resendCode": "Resend code",
