@@ -175,7 +175,7 @@ export function LeaderboardBoard({
                       {entry.display_name}
                     </p>
                     <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
-                      {tg(slot.place === 1 ? "firstPlace" : slot.place === 2 ? "secondPlace" : "thirdPlace")}
+                      {tg(slot.place === 1 ? "gold" : slot.place === 2 ? "silver" : "bronze")}
                     </p>
                     <p className="mt-1 font-mono text-base font-bold text-[var(--ink)]">
                       {formatNumber(Number(entry.points), locale, 2)}
