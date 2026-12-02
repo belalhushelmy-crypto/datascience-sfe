@@ -12,9 +12,9 @@ import type { LeaderboardEntry } from "@/lib/types";
 type Period = "week" | "all";
 
 const podiumSlots = [
-  { rank: 2, height: "sm:mt-8", glow: "rgb(199 212 227 / 0.4)", ring: "ring-slate-300/50" },
-  { rank: 1, height: "", glow: "rgb(246 196 83 / 0.5)", ring: "ring-amber-300/60" },
-  { rank: 3, height: "sm:mt-12", glow: "rgb(199 153 103 / 0.4)", ring: "ring-amber-600/40" },
+  { place: 2, height: "sm:mt-8", glow: "rgb(199 212 227 / 0.4)", ring: "ring-slate-300/50" },
+  { place: 1, height: "", glow: "rgb(246 196 83 / 0.5)", ring: "ring-amber-300/60" },
+  { place: 3, height: "sm:mt-12", glow: "rgb(199 153 103 / 0.4)", ring: "ring-amber-600/40" },
 ] as const;
 
 export function LeaderboardBoard({
@@ -141,13 +141,15 @@ export function LeaderboardBoard({
             </div>
             <div className="grid grid-cols-3 items-end gap-2 sm:gap-4">
               {podiumSlots.map((slot) => {
-                const entry = topThree.find((row) => row.rank === slot.rank);
-                if (!entry) return <div key={slot.rank} />;
-                const tier = rankTierFor(Number(entry.points));
-                const isChampion = slot.rank === 1;
+                // Position, not the SQL rank: equal points share a rank, so
+                // looking rows up by rank would hide a tied student and leave a
+                // gap in the podium.
+                const entry = topThree[slot.place - 1];
+                if (!entry) return <div key={slot.place} />;
+                const isChampion = slot.place === 1;
                 return (
                   <div
-                    key={slot.rank}
+                    key={slot.place}
                     className={cn(
                       "relative flex flex-col items-center rounded-2xl border px-2 pt-5 pb-3 text-center transition",
                       slot.height,
@@ -173,7 +175,7 @@ export function LeaderboardBoard({
                       {entry.display_name}
                     </p>
                     <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
-                      {tg(tier.key)}
+                      {tg(slot.place === 1 ? "firstPlace" : slot.place === 2 ? "secondPlace" : "thirdPlace")}
                     </p>
                     <p className="mt-1 font-mono text-base font-bold text-[var(--ink)]">
                       {formatNumber(Number(entry.points), locale, 2)}
@@ -186,7 +188,7 @@ export function LeaderboardBoard({
                           : "bg-[var(--glass-strong)] text-[var(--ink-muted)]",
                       )}
                     >
-                      {slot.rank}
+                      {slot.place}
                     </span>
                   </div>
                 );
