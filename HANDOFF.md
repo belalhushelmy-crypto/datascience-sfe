@@ -232,6 +232,18 @@ tests/unit/                                csv-export, similarity
   duplicate `grading/settings` route removed, username change no longer copies
   the whole profile into `user_metadata`, assignment submissions limit 100 → 500.
 - Session detail layout: **materials left, attendance right, check-in below**.
+- Leaderboard podium: slots are filled by array position (`topThree[place-1]`),
+  not by SQL `rank` — `rank()` over points leaves gaps when two students tie
+  (e.g. 75/75/72 gives ranks 1,1,3), which used to blank the silver card and
+  put a BRONZE-tier label on both 1st and 2nd. Podium labels are now
+  Gold / Silver / Bronze (`gamification.gold|silver|bronze`), while list rows
+  keep the XP tier (`rankTierFor`).
+- Session-sheet points imported as `point_adjustments` (one row per student,
+  `created_at = 2026-11-27T12:00Z`, i.e. before the week window so the weekly
+  board is unaffected). Totals were recomputed from the per-session columns +
+  bonus because the sheet's own Total column is wrong in several rows
+  (e.g. Ahmed Hamdy: 22+25+30+25+2, sheet said 3). Students with 0 in the sheet
+  were left alone; 8 sheet names still have no site account.
 
 ---
 
