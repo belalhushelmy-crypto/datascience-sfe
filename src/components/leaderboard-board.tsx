@@ -11,10 +11,36 @@ import type { LeaderboardEntry } from "@/lib/types";
 
 type Period = "week" | "all";
 
+// Each place keeps its own metal so the podium reads gold / silver / bronze
+// at a glance, including the card tint and the medal label.
 const podiumSlots = [
-  { place: 2, height: "sm:mt-8", glow: "rgb(199 212 227 / 0.4)", ring: "ring-slate-300/50" },
-  { place: 1, height: "", glow: "rgb(246 196 83 / 0.5)", ring: "ring-amber-300/60" },
-  { place: 3, height: "sm:mt-12", glow: "rgb(199 153 103 / 0.4)", ring: "ring-amber-600/40" },
+  {
+    place: 2,
+    height: "sm:mt-8",
+    glow: "rgb(199 212 227 / 0.45)",
+    card: "border-slate-300/80 bg-gradient-to-b from-slate-300/60 to-slate-400/10 dark:border-slate-400/35 dark:from-slate-400/20 dark:to-slate-500/5",
+    ring: "ring-slate-300/80",
+    label: "text-slate-600 dark:text-slate-200",
+    badge: "bg-slate-300/50 text-slate-700 dark:bg-slate-400/25 dark:text-slate-100",
+  },
+  {
+    place: 1,
+    height: "",
+    glow: "rgb(246 196 83 / 0.5)",
+    card: "border-amber-400/45 bg-gradient-to-b from-amber-400/25 to-amber-500/5",
+    ring: "ring-amber-300/70",
+    label: "text-amber-700 dark:text-amber-200",
+    badge: "bg-amber-500/20 text-amber-700 dark:text-amber-200",
+  },
+  {
+    place: 3,
+    height: "sm:mt-12",
+    glow: "rgb(199 153 103 / 0.45)",
+    card: "border-bronze-400/50 bg-gradient-to-b from-bronze-400/30 to-bronze-500/10",
+    ring: "ring-bronze-400/60",
+    label: "text-bronze-700 dark:text-bronze-300",
+    badge: "bg-bronze-500/25 text-bronze-700 dark:text-bronze-200",
+  },
 ] as const;
 
 export function LeaderboardBoard({
@@ -153,9 +179,7 @@ export function LeaderboardBoard({
                     className={cn(
                       "relative flex flex-col items-center rounded-2xl border px-2 pt-5 pb-3 text-center transition",
                       slot.height,
-                      isChampion
-                        ? "border-amber-400/35 bg-amber-500/10"
-                        : "border-[var(--line)] bg-[var(--glass-inset)]",
+                      slot.card,
                     )}
                     style={{ boxShadow: `0 18px 40px -30px ${slot.glow}` }}
                   >
@@ -174,7 +198,7 @@ export function LeaderboardBoard({
                     <p className="mt-2 line-clamp-1 text-xs font-semibold text-[var(--ink)] sm:text-sm">
                       {entry.display_name}
                     </p>
-                    <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
+                    <p className={cn("font-mono text-[9px] uppercase tracking-[0.1em]", slot.label)}>
                       {tg(slot.place === 1 ? "gold" : slot.place === 2 ? "silver" : "bronze")}
                     </p>
                     <p className="mt-1 font-mono text-base font-bold text-[var(--ink)]">
@@ -183,9 +207,7 @@ export function LeaderboardBoard({
                     <span
                       className={cn(
                         "mt-1 inline-grid size-6 place-items-center rounded-full font-mono text-[10px] font-bold",
-                        isChampion
-                          ? "bg-amber-500/20 text-amber-700 dark:text-amber-200"
-                          : "bg-[var(--glass-strong)] text-[var(--ink-muted)]",
+                        slot.badge,
                       )}
                     >
                       {slot.place}
