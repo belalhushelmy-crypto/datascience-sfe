@@ -317,10 +317,6 @@ export function ScoreRing({
   );
 }
 
-export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn("animate-pulse rounded-xl bg-[var(--glass-inset)]", className)} />;
-}
-
 export function Separator({ className }: { className?: string }) {
   return <div className={cn("h-px w-full bg-[var(--line)]", className)} />;
 }

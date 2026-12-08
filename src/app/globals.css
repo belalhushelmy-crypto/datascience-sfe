@@ -88,6 +88,7 @@
   --bronze-glow: rgb(181 138 91 / 0.35);
   --shadow-card: 0 22px 50px -30px rgb(6 21 32 / 0.38);
   --grid-line: rgb(12 36 64 / 0.055);
+  --terminal-accent: #0f7a4d;
   color-scheme: light;
 }
 
@@ -105,6 +106,7 @@
   --bronze-glow: rgb(199 153 103 / 0.32);
   --shadow-card: 0 26px 60px -32px rgb(0 0 0 / 0.9);
   --grid-line: rgb(255 255 255 / 0.045);
+  --terminal-accent: #4ade80;
   color-scheme: dark;
 }
 
@@ -405,6 +407,10 @@
     animation: soft-glow 4s ease-in-out infinite;
   }
 
+  .animate-terminal-cursor {
+    animation: terminal-cursor 1.05s steps(1, end) infinite;
+  }
+
   .text-balance {
     text-wrap: balance;
   }
@@ -422,6 +428,20 @@
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes terminal-cursor {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  99% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
   }
 }
 
