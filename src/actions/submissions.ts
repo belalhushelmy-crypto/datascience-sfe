@@ -12,7 +12,7 @@ import { deleteNotebookFromDrive } from "@/lib/drive";
 import {
   idSchema,
   MAX_SUBMISSION_BYTES,
-  MAX_SUBMISSION_CHARS,
+  MAX_TEXT_SUBMISSION_BYTES,
   textSubmissionSchema,
 } from "@/lib/validation";
 import { rateLimitAsync } from "@/lib/rate-limit";
@@ -35,7 +35,6 @@ type AssignmentRow = {
 /** Maximum resubmits/attempts from one student per 10 minutes. */
 const UPLOAD_LIMIT = 5;
 const UPLOAD_WINDOW_MS = 10 * 60_000;
-const MAX_BINARY_BYTES = 10 * 1024 * 1024;
 const BINARY_EXTENSIONS = new Set([
   ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".bmp", ".tiff", ".pdf",
 ]);
@@ -139,12 +138,20 @@ export async function submitAssignmentAction(
     }
     codeText = parsed.data.code;
   } else {
-    // File upload (default)
+    // Large files are uploaded straight to Storage by the browser (Vercel caps
+    // request bodies at 4.5 MB), so the action usually only receives the path.
+    const uploadedPath = String(formData.get("file_path") ?? "").trim();
     const file = formData.get("file");
-    if (!(file instanceof File) || file.size === 0) {
+    if (!uploadedPath && (!(file instanceof File) || file.size === 0)) {
       return { status: "error", error: t("errors.fileMissing") };
     }
-    const extension = extensionOf(file.name);
+
+    const storedName = uploadedPath
+      ? uploadedPath.slice(uploadedPath.lastIndexOf("/") + 1)
+      : (file as File).name;
+    // Storage prefixes the readable name with "<timestamp>-<random>-".
+    const originalName = storedName.replace(/^\d{10,}-[0-9a-f]{8}-/, "");
+    const extension = extensionOf(originalName);
     const allowedExtensions = (assignment.allowed_file_extensions ?? []).map((value) =>
       value.toLowerCase().startsWith(".") ? value.toLowerCase() : `.${value.toLowerCase()}`,
     );
@@ -155,58 +162,100 @@ export async function submitAssignmentAction(
       return { status: "error", error: t("errors.fileType", { formats: allowedExtensions.join(", ") }) };
     }
     isBinaryFile = BINARY_EXTENSIONS.has(extension);
-    const maxBytes = isBinaryFile ? MAX_BINARY_BYTES : MAX_SUBMISSION_BYTES;
+    const maxBytes = MAX_SUBMISSION_BYTES;
+    const tooLarge = () => ({ status: "error", error: t("errors.fileSize") }) as const;
 
-    if (file.size > maxBytes) {
-      return { status: "error", error: t(isBinaryFile ? "errors.fileSizeLarge" : "errors.fileSize") };
-    }
-
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    if (bytes.byteLength > maxBytes) {
-      return { status: "error", error: t(isBinaryFile ? "errors.fileSizeLarge" : "errors.fileSize") };
-    }
-
-    if (isBinaryFile) {
-      codeText = `[${file.name}]`;
-    } else {
-      codeText = new TextDecoder("utf-8").decode(bytes);
-      if (bytes.includes(0) || codeText.includes("\uFFFD")) {
-        return { status: "error", error: t("errors.fileNotText") };
+    if (uploadedPath) {
+      const folder = `${profile.id}/${assignment.id}/`;
+      if (!uploadedPath.startsWith(folder) || uploadedPath.includes("..")) {
+        return { status: "error", error: t("errors.uploadFailed") };
       }
-      if (!codeText.trim()) {
+      const admin = createAdminClient();
+      const { data: listed, error: listError } = await admin.storage
+        .from("submissions")
+        .list(folder.slice(0, -1), { search: storedName, limit: 100 });
+      const object = listed?.find((entry) => entry.name === storedName);
+      if (listError || !object) {
+        return { status: "error", error: t("errors.uploadFailed") };
+      }
+      const size = Number(object.metadata?.size ?? 0);
+      if (size <= 0) {
         return { status: "error", error: t("errors.fileEmpty") };
       }
-      if (codeText.length > MAX_SUBMISSION_CHARS) {
-        return { status: "error", error: t("errors.fileSize") };
+      if (size > maxBytes) {
+        return tooLarge();
       }
-    }
+      if (!isBinaryFile && size > MAX_TEXT_SUBMISSION_BYTES) {
+        // Too big to send to the AI grader: keep it as a reviewed attachment.
+        isBinaryFile = true;
+      }
+      if (isBinaryFile) {
+        codeText = `[${originalName}]`;
+      } else {
+        const { data: blob, error: downloadError } = await admin.storage
+          .from("submissions")
+          .download(uploadedPath);
+        if (downloadError || !blob) {
+          console.error("submitAssignmentAction download failed:", downloadError?.message);
+          return { status: "error", error: t("errors.uploadFailed") };
+        }
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        codeText = new TextDecoder("utf-8").decode(bytes);
+        if (bytes.includes(0) || codeText.includes("\uFFFD")) {
+          return { status: "error", error: t("errors.fileNotText") };
+        }
+        if (!codeText.trim()) {
+          return { status: "error", error: t("errors.fileEmpty") };
+        }
+      }
+      filePath = uploadedPath;
+    } else {
+      const bytes = new Uint8Array(await (file as File).arrayBuffer());
+      if (bytes.byteLength > maxBytes) {
+        return tooLarge();
+      }
+      if (!isBinaryFile && bytes.byteLength > MAX_TEXT_SUBMISSION_BYTES) {
+        isBinaryFile = true;
+      }
 
-    // Upload file to storage, keeping a readable (sanitized) original name.
-    const originalName = file.name.split(/[\\/]/).pop() || "submission";
-    const safeName = originalName
-      .replace(/[^a-zA-Z0-9._-]/g, "_")
-      .replace(/\.+/g, ".")
-      .slice(-80);
-    filePath = `${profile.id}/${assignment.id}/${Date.now()}-${crypto
-      .randomUUID()
-      .slice(0, 8)}-${safeName}`;
+      if (isBinaryFile) {
+        codeText = `[${originalName}]`;
+      } else {
+        codeText = new TextDecoder("utf-8").decode(bytes);
+        if (bytes.includes(0) || codeText.includes("\uFFFD")) {
+          return { status: "error", error: t("errors.fileNotText") };
+        }
+        if (!codeText.trim()) {
+          return { status: "error", error: t("errors.fileEmpty") };
+        }
+      }
 
-    const { error: uploadError } = await supabase.storage
-      .from("submissions")
-      .upload(filePath, bytes, {
-        contentType: contentTypeFor(extension),
-        upsert: false,
-      });
+      // Upload file to storage, keeping a readable (sanitized) original name.
+      const safeName = (originalName.split(/[\\/]/).pop() || "submission")
+        .replace(/[^a-zA-Z0-9._-]/g, "_")
+        .replace(/\.+/g, ".")
+        .slice(-80);
+      filePath = `${profile.id}/${assignment.id}/${Date.now()}-${crypto
+        .randomUUID()
+        .slice(0, 8)}-${safeName}`;
 
-    if (uploadError) {
-      console.error("submitAssignmentAction upload failed:", uploadError.message);
-      const isDev = process.env.NODE_ENV !== "production";
-      return {
-        status: "error",
-        error: isDev
-          ? `${t("errors.uploadFailed")}: ${uploadError.message}`
-          : t("errors.uploadFailed"),
-      };
+      const { error: uploadError } = await supabase.storage
+        .from("submissions")
+        .upload(filePath, bytes, {
+          contentType: contentTypeFor(extension),
+          upsert: false,
+        });
+
+      if (uploadError) {
+        console.error("submitAssignmentAction upload failed:", uploadError.message);
+        const isDev = process.env.NODE_ENV !== "production";
+        return {
+          status: "error",
+          error: isDev
+            ? `${t("errors.uploadFailed")}: ${uploadError.message}`
+            : t("errors.uploadFailed"),
+        };
+      }
     }
   }
 
@@ -226,7 +275,8 @@ export async function submitAssignmentAction(
   if (insertError || !inserted) {
     console.error("submitAssignmentAction insert failed:", insertError?.message);
     if (filePath) {
-      await supabase.storage.from("submissions").remove([filePath]);
+      // Students cannot delete objects, so clean up with the service client.
+      await createAdminClient().storage.from("submissions").remove([filePath]);
     }
     // In development, show the actual error for debugging; in production, keep it generic
     const isDev = process.env.NODE_ENV !== "production";
@@ -238,9 +288,15 @@ export async function submitAssignmentAction(
     };
   }
 
-  // Images/PDFs are reviewed manually; do not mark them as a failed AI job.
+  // Attachments (images, PDFs, files too large to grade as text) are reviewed
+  // by a teacher; drop the queued AI job so the cron never grades a placeholder.
   if (isBinaryFile) {
     const admin = createAdminClient();
+    await admin
+      .from("grading_jobs")
+      .delete()
+      .eq("submission_id", inserted.id)
+      .in("status", ["queued", "pending_retry"]);
     await admin
       .from("submissions")
       .update({

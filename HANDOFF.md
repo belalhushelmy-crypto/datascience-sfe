@@ -124,6 +124,24 @@ export VERCEL_TOKEN=$(grep '^VERCEL_TOKEN=' ~/.config/cs-hub/env | cut -d= -f2-)
 npx --yes vercel deploy --prod --yes
 ```
 
+### Leaderboard from the Google Sheet
+
+The class tracker is the source of truth for points and is read as a public CSV
+export (read-only, no login):
+`https://docs.google.com/spreadsheets/d/1dojO3YKlJLiXoQbkmO8GFIRnDDswxKzG`
+(gid `1287371615`, sheet “First_Term_Members_Grades_Tracker”).
+
+```bash
+node scripts/sheet-leaderboard-sync.mjs          # review: sheet vs site totals
+node scripts/sheet-leaderboard-sync.mjs --apply  # write point adjustments
+```
+
+The sheet's own `Total` column is wrong in several rows, so the script rebuilds
+each total from `Session N` + `Bonus` (+ `Project`). Matching is by e-mail, with
+the alias table at the top of the script for the two rows that need it. Rows
+without a site account are listed and skipped. Re-running is idempotent: it
+replaces its own `Sheet sync (…)` rows so each total lands exactly on the sheet.
+
 ### Apply a migration (preferred: Management API)
 
 ```bash
@@ -244,6 +262,16 @@ tests/unit/                                csv-export, similarity
   bonus because the sheet's own Total column is wrong in several rows
   (e.g. Ahmed Hamdy: 22+25+30+25+2, sheet said 3). Students with 0 in the sheet
   were left alone; 8 sheet names still have no site account.
+- Leaderboard now tracks the Google Sheet end to end: `scripts/sheet-leaderboard-sync.mjs`
+  diffs the sheet against live totals and `--apply` rewrites the sync adjustments,
+  so every matched student's all-time total equals the sheet exactly (the earlier
+  import had added the sheet totals on top of the site points).
+- Submission uploads were moved to direct browser → Storage uploads (50 MB cap)
+  because Vercel rejects request bodies over 4.5 MB. The action only receives the
+  object path, re-checks the size/metadata with the service client, and decodes
+  text files up to 1 MB for AI grading; anything larger is stored as an
+  attachment for manual review and its queued AI job is deleted so the cron never
+  grades a placeholder. Buckets `submissions`/`assignment-tasks` raised to 50 MB.
 
 ---
 

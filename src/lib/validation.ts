@@ -92,9 +92,11 @@ export const idSchema = z.string().uuid();
 /* Phase 3: assignments, uploads and grading                                  */
 /* -------------------------------------------------------------------------- */
 
-/** Matches the storage bucket limit (100 KB). */
-export const MAX_SUBMISSION_BYTES = 100 * 1024;
+/** Matches the submissions bucket limit (50 MB). */
+export const MAX_SUBMISSION_BYTES = 50 * 1024 * 1024;
 export const MAX_SUBMISSION_CHARS = 100_000;
+/** Larger text files are stored as attachments instead of being decoded for the AI. */
+export const MAX_TEXT_SUBMISSION_BYTES = 1024 * 1024;
 
 export const textSubmissionSchema = z.object({
   code: z.string().trim().min(1).max(MAX_SUBMISSION_CHARS),

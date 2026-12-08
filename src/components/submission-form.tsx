@@ -1,13 +1,20 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { submitAssignmentAction } from "@/actions/submissions";
+import { createClient } from "@/lib/supabase/client";
 import type { SubmitAssignmentState } from "@/lib/types";
 import { Alert, Card, CardHeader, inputClass, labelClass, tabsClass, tabPanelClass } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 
 const initialState: SubmitAssignmentState = { status: "idle" };
+
+/** Mirrors the server limit. Files go straight to Storage, so Vercel's 4.5 MB
+ *  request cap no longer applies. */
+const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+
+
 
 export function SubmissionForm({
   locale,
@@ -25,7 +32,8 @@ export function SubmissionForm({
   allowAnyFileExtension?: boolean;
 }) {
   const t = useTranslations("assignments");
-  const [state, formAction] = useActionState(submitAssignmentAction, initialState);
+  const [state, setState] = useState<SubmitAssignmentState>(initialState);
+  const [busy, setBusy] = useState(false);
   const [fileName, setFileName] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -72,10 +80,72 @@ export function SubmissionForm({
     setCode(e.target.value);
   };
 
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    setBusy(true);
+    setState(initialState);
+
+    try {
+      if (activeTab === "file") {
+        const file = inputRef.current?.files?.[0];
+        if (!file) {
+          setState({ status: "error", error: t("errors.fileMissing") });
+          return;
+        }
+
+        if (file.size > MAX_UPLOAD_BYTES) {
+          setState({ status: "error", error: t("errors.fileSize") });
+          return;
+        }
+
+        // Upload from the browser straight to Storage so files larger than the
+        // serverless request limit still work.
+        const supabase = createClient();
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        if (!user) {
+          setState({ status: "error", error: t("errors.forbidden") });
+          return;
+        }
+
+        const safeName = (file.name.split(/[\\/]/).pop() || "submission")
+          .replace(/[^a-zA-Z0-9._-]/g, "_")
+          .replace(/\.+/g, ".")
+          .slice(-80);
+        const path = `${user.id}/${assignmentId}/${Date.now()}-${crypto.randomUUID().slice(0, 8)}-${safeName}`;
+        const { error: uploadError } = await supabase.storage
+          .from("submissions")
+          .upload(path, file, {
+            contentType: file.type || "application/octet-stream",
+            upsert: false,
+          });
+
+        if (uploadError) {
+          setState({ status: "error", error: t("errors.uploadFailed") });
+          return;
+        }
+
+        formData.delete("file");
+        formData.set("file_path", path);
+      }
+
+      setState(await submitAssignmentAction(state, formData));
+    } catch {
+      setState({ status: "error", error: t("errors.uploadFailed") });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <Card>
       <CardHeader title={t("uploadTitle")} description={t("uploadSubtitle")} />
-      <form action={formAction} className="space-y-4 p-5">
+      <form onSubmit={handleSubmit} className="space-y-4 p-5">
         <input type="hidden" name="locale" value={locale} />
         <input type="hidden" name="assignment_id" value={assignmentId} />
 
@@ -225,7 +295,7 @@ export function SubmissionForm({
         {state.status === "error" ? <Alert>{state.error}</Alert> : null}
         {state.status === "success" ? <Alert tone="success">{state.message}</Alert> : null}
 
-        <SubmitButton idle={hasAttempts ? t("resubmit") : t("submit")} pendingLabel={t("submitting")} />
+        <SubmitButton idle={hasAttempts ? t("resubmit") : t("submit")} pendingLabel={t("submitting")} busy={busy} />
       </form>
     </Card>
   );
