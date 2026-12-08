@@ -716,7 +716,7 @@
       "deleteConfirm": "حذف هذا الواجب وكل محاولاته؟",
       "gradingTitle": "تصحيح الذكاء الاصطناعي",
       "gradingSettingsLink": "إعدادات تصحيح AI",
-      "gradingSubtitle": "صحّح المحاولات المنتظرة عبر Gemini ثم راجع النتائج.",
+      "gradingSubtitle": "صحّح المحاولات المنتظرة بالذكاء الاصطناعي ثم راجع النتائج.",
       "gradingReady": "التصحيح الآلي جاهز ({model}).",
       "gradingMock": "التصحيح التجريبي مفعّل (للتطوير فقط). لا يُستدعى أي نموذج.",
       "gradingMissing": "التصحيح الآلي غير مهيأ. أضف AI_API_KEY وAI_BASE_URL، أو صحّح يدويًا.",

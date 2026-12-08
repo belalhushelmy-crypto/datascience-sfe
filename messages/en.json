@@ -716,7 +716,7 @@
       "deleteConfirm": "Delete this assignment and all submissions?",
       "gradingTitle": "AI grading",
       "gradingSettingsLink": "AI grading settings",
-      "gradingSubtitle": "Grade queued submissions with Gemini, then review the results.",
+      "gradingSubtitle": "Grade queued submissions with AI, then review the results.",
       "gradingReady": "AI grading is ready ({model}).",
       "gradingMock": "Mock grading is enabled (development only). No AI model is called.",
       "gradingMissing": "AI grading is not configured. Add AI_API_KEY and AI_BASE_URL to enable it, or grade manually.",

@@ -88,19 +88,22 @@ export function TerminalLoaderNavigation() {
   const pathnameRef = useRef(pathname);
   const pendingRef = useRef(false);
   const safetyRef = useRef<number | undefined>(undefined);
+  const settleRef = useRef<number | undefined>(undefined);
 
   pathnameRef.current = pathname;
 
   useEffect(() => {
-    const clearSafety = () => {
+    const clearTimers = () => {
       if (safetyRef.current) window.clearTimeout(safetyRef.current);
+      if (settleRef.current) window.clearTimeout(settleRef.current);
       safetyRef.current = undefined;
+      settleRef.current = undefined;
     };
 
     const begin = () => {
       if (pendingRef.current) return;
       pendingRef.current = true;
-      clearSafety();
+      clearTimers();
       startTerminalLoader({ immediate: true });
       safetyRef.current = window.setTimeout(() => {
         if (!pendingRef.current) return;
@@ -143,7 +146,7 @@ export function TerminalLoaderNavigation() {
     return () => {
       document.removeEventListener("click", onClick, true);
       window.removeEventListener("popstate", onPopState);
-      clearSafety();
+      clearTimers();
       if (pendingRef.current) {
         pendingRef.current = false;
         stopTerminalLoader({ immediate: true });
@@ -153,10 +156,18 @@ export function TerminalLoaderNavigation() {
 
   useEffect(() => {
     if (!pendingRef.current) return;
-    pendingRef.current = false;
-    if (safetyRef.current) window.clearTimeout(safetyRef.current);
-    safetyRef.current = undefined;
-    stopTerminalLoader({ immediate: true });
+    // Back/forward can update the pathname in the same tick that the loader
+    // starts. Stop on the next macrotask so React commits the visible loader
+    // first; the loader then enforces its own minimum display time.
+    if (settleRef.current) window.clearTimeout(settleRef.current);
+    settleRef.current = window.setTimeout(() => {
+      settleRef.current = undefined;
+      if (!pendingRef.current) return;
+      pendingRef.current = false;
+      if (safetyRef.current) window.clearTimeout(safetyRef.current);
+      safetyRef.current = undefined;
+      stopTerminalLoader({ immediate: true });
+    }, 60);
   }, [pathname]);
 
   return null;
