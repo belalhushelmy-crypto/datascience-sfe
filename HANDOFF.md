@@ -225,6 +225,21 @@ tests/unit/                                csv-export, similarity
 
 ## 7. Work completed in the last session
 
+- The terminal loader now starts on every in-app link/tab click and on browser
+  back/forward, not only on routes that suspend during navigation. A persistent
+  host in `(app)/layout.tsx` plus an immediate mode keeps it visible across the
+  fallback unmount, with the 10 s safety stop.
+- AI grading was failing with `auth` errors: the raw `.ipynb` payload (including
+  every table/plot output) was sent to the model, and the NVIDIA catalog mixed
+  in task-specific endpoints (PII, content safety, detectors, calibration,
+  code completion). Submitted notebooks are now reduced to code + markdown
+  before prompting (`src/lib/grading/artifact.ts`, 80k-char cap; the two failed
+  notebooks went from ~240k to ~7k chars), those non-chat models are filtered
+  out of the catalog, and a per-model 401/403/404 no longer aborts the fallback
+  chain (all models rejecting auth still fails fast). The preferred NVIDIA
+  model is `nvidia/nemotron-3.5-bolt-e4b`, which graded both queued notebooks
+  in ~8 s (4/25 and 12/25) with Egyptian-Arabic feedback.
+
 - Lockfile fixed (`@swc/helpers@0.5.24`) → `npm ci` works.
 - `middleware.ts` now writes refreshed Supabase cookies onto the response
   (sessions no longer die after ~1h).

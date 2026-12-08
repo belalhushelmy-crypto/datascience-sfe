@@ -253,6 +253,8 @@ export async function runModelFallback<T>(
 
   const allRateLimited =
     errors.length > 0 && errors.every((error) => error.code === "rateLimited");
+  const allAuth =
+    errors.length > 0 && errors.every((error) => error.code === "auth");
   const last = errors[errors.length - 1] ?? {
     code: "api",
     message: "Grading failed.",
@@ -261,7 +263,12 @@ export async function runModelFallback<T>(
 
   return {
     ok: false,
-    reason: allRateLimited ? "rate_limited" : "exhausted",
+    // If every model rejected the key, retrying the queue cannot help.
+    reason: allAuth
+      ? "fatal"
+      : allRateLimited
+        ? "rate_limited"
+        : "exhausted",
     error: last,
     errors,
     allRateLimited,

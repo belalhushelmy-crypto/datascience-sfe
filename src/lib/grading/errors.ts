@@ -56,8 +56,9 @@ function retryAfterSeconds(value: string | null): number | undefined {
 }
 
 /**
- * Classify a non-2xx gateway response. Only errors that are safe to retry on a
- * different model are non-fatal; 400/401/402 stop the chain so we never burn
+ * Classify a non-2xx gateway response. Errors that can be caused by a single
+ * model (401/403/404, rate limits, timeouts) are non-fatal so the fallback
+ * chain can try another model; 400/402 stop the chain so we never burn
  * attempts on a broken request or accidentally touch paid capacity.
  */
 export function classifyHttpFailure(
@@ -76,9 +77,10 @@ export function classifyHttpFailure(
     });
   }
   if (status === 401) {
+    // Some providers gate entitlements per model, so a 401 for one model does
+    // not mean the key is wrong for the whole chain.
     return new GradingError("auth", `Gateway rejected the API key.${suffix}`, {
       status,
-      fatal: true,
     });
   }
   if (status === 402) {

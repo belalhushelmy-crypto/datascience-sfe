@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { usePathname } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
 
 const SHOW_DELAY_MS = 300;
@@ -30,19 +31,22 @@ const DEFAULT_LINES = {
  * the minimum display time plus its fade-out.
  */
 let activeCount = 0;
+let immediateCount = 0;
 const listeners = new Set<() => void>();
 
 function emit() {
   for (const listener of listeners) listener();
 }
 
-export function startTerminalLoader() {
+export function startTerminalLoader(options?: { immediate?: boolean }) {
   activeCount += 1;
+  if (options?.immediate) immediateCount += 1;
   emit();
 }
 
-export function stopTerminalLoader() {
+export function stopTerminalLoader(options?: { immediate?: boolean }) {
   activeCount = Math.max(0, activeCount - 1);
+  if (options?.immediate) immediateCount = Math.max(0, immediateCount - 1);
   emit();
 }
 
@@ -57,6 +61,10 @@ function getSnapshot() {
   return activeCount > 0;
 }
 
+function getImmediateSnapshot() {
+  return immediateCount > 0;
+}
+
 function getServerSnapshot() {
   return false;
 }
@@ -67,6 +75,89 @@ export function TerminalLoaderSignal() {
     startTerminalLoader();
     return () => stopTerminalLoader();
   }, []);
+
+  return null;
+}
+
+/**
+ * Starts the loader on every in-app link click (and back/forward), so fast or
+ * prefetched tabs show the same feedback instead of only routes that suspend.
+ */
+export function TerminalLoaderNavigation() {
+  const pathname = usePathname();
+  const pathnameRef = useRef(pathname);
+  const pendingRef = useRef(false);
+  const safetyRef = useRef<number | undefined>(undefined);
+
+  pathnameRef.current = pathname;
+
+  useEffect(() => {
+    const clearSafety = () => {
+      if (safetyRef.current) window.clearTimeout(safetyRef.current);
+      safetyRef.current = undefined;
+    };
+
+    const begin = () => {
+      if (pendingRef.current) return;
+      pendingRef.current = true;
+      clearSafety();
+      startTerminalLoader({ immediate: true });
+      safetyRef.current = window.setTimeout(() => {
+        if (!pendingRef.current) return;
+        pendingRef.current = false;
+        stopTerminalLoader({ immediate: true });
+      }, 10_000);
+    };
+
+    const onClick = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+
+      const anchor = target.closest("a");
+      if (!anchor) return;
+      if (anchor.target && anchor.target !== "_self") return;
+      if (anchor.hasAttribute("download")) return;
+
+      const href = anchor.getAttribute("href");
+      if (!href || href.startsWith("#")) return;
+
+      const url = new URL(anchor.href, window.location.href);
+      if (url.origin !== window.location.origin) return;
+      // Same pathname means an in-page update, not a tab change.
+      if (url.pathname === window.location.pathname) return;
+
+      begin();
+    };
+
+    const onPopState = () => {
+      const current = window.location.pathname.replace(/^\/(en|ar)(?=\/|$)/, "") || "/";
+      if (current !== pathnameRef.current) begin();
+    };
+
+    document.addEventListener("click", onClick, true);
+    window.addEventListener("popstate", onPopState);
+
+    return () => {
+      document.removeEventListener("click", onClick, true);
+      window.removeEventListener("popstate", onPopState);
+      clearSafety();
+      if (pendingRef.current) {
+        pendingRef.current = false;
+        stopTerminalLoader({ immediate: true });
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!pendingRef.current) return;
+    pendingRef.current = false;
+    if (safetyRef.current) window.clearTimeout(safetyRef.current);
+    safetyRef.current = undefined;
+    stopTerminalLoader({ immediate: true });
+  }, [pathname]);
 
   return null;
 }
@@ -86,6 +177,7 @@ export function TerminalLoader({ lines, speed = 26, accent }: TerminalLoaderProp
   const t = useTranslations("common");
   const locale = useLocale();
   const active = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const immediate = useSyncExternalStore(subscribe, getImmediateSnapshot, getServerSnapshot);
 
   const [phase, setPhase] = useState<Phase>("hidden");
   const [reduced, setReduced] = useState(false);
@@ -113,7 +205,7 @@ export function TerminalLoader({ lines, speed = 26, accent }: TerminalLoaderProp
       const timer = window.setTimeout(() => {
         shownAtRef.current = Date.now();
         setPhase("visible");
-      }, SHOW_DELAY_MS);
+      }, immediate ? 0 : SHOW_DELAY_MS);
       return () => window.clearTimeout(timer);
     }
 
@@ -121,7 +213,7 @@ export function TerminalLoader({ lines, speed = 26, accent }: TerminalLoaderProp
       shownAtRef.current = Date.now();
       setPhase("visible");
     }
-  }, [active, phase]);
+  }, [active, immediate, phase]);
 
   // Once shown, keep the loader up for the minimum time, then fade it out.
   useEffect(() => {

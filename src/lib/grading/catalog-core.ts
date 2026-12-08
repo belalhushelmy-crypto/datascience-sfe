@@ -127,8 +127,14 @@ export function parseOpenAICatalog(payload: unknown): CatalogModel[] {
     if (!row) continue;
     const id = typeof row.id === "string" ? row.id.trim() : "";
     if (!id) continue;
-    // Skip generators/embeddings; everything else is assumed to be a chat model.
-    if (/embed|whisper|tts|dall-e|stable-diffusion|sdxl|flux|imagen|rerank|moderation|guard|clip|ocr|transcribe/i.test(id)) {
+    // Skip generators/embeddings and task-specific models (PII detection,
+    // content safety, video detection, calibration, code completion) that
+    // cannot chat or grade a submission.
+    if (
+      /embed|whisper|tts|dall-e|stable-diffusion|sdxl|flux|imagen|rerank|moderation|guard|safety|clip|ocr|transcribe|pii|gliner|detector|calibration|starcoder/i.test(
+        id,
+      )
+    ) {
       continue;
     }
 

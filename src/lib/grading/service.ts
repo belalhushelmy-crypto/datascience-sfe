@@ -27,6 +27,7 @@ import {
   type PlanModel,
 } from "./fallback-core";
 import { providerPreset } from "./providers";
+import { prepareArtifact } from "./artifact";
 
 export const MAX_GRADING_ATTEMPTS = 3;
 const STALE_LOCK_MS = 5 * 60_000;
@@ -489,13 +490,15 @@ async function runJob(
   const assignment = submission.assignments;
   const maxScore = toNumber(assignment.max_score) ?? 100;
   const referenceData = await loadSessionCsvReferences(admin, assignment.session_id);
+  // Stored notebooks include every output/plot; grade the code and prose only.
+  const artifact = prepareArtifact(submission.code_text);
   const input = {
     title: assignment.title,
     description: assignment.description,
     rubric: assignment.rubric,
     expectedOutput: assignment.expected_output,
     maxScore,
-    code: submission.code_text,
+    code: artifact.code,
     fileName: submission.file_path?.split("/").pop() ?? null,
     referenceData,
   };

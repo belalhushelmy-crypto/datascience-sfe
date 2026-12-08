@@ -1,7 +1,7 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { SiteHeader } from "@/components/site-header";
 import { AmbientBackground } from "@/components/ambient-background";
-import { TerminalLoader } from "@/components/terminal-loader";
+import { TerminalLoader, TerminalLoaderNavigation } from "@/components/terminal-loader";
 import { requireProfile } from "@/lib/auth";
 import { toLocale } from "@/lib/locale";
 
@@ -38,6 +38,7 @@ export default async function AppLayout({
           <span dir="ltr">SFE · Data Science · Python</span>
         </div>
       </footer>
+      <TerminalLoaderNavigation />
       <TerminalLoader />
     </div>
   );
