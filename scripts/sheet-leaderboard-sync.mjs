@@ -27,7 +27,11 @@ const SYNCED_AT = "2026-11-27T12:00:00.000Z"; // before the week the board track
 const APPLY = process.argv.includes("--apply");
 
 // Sheet rows whose site profile is registered with a different e-mail.
-const EMAIL_ALIASES = new Map([["omelshafiey@gmail.com", "omar_ffouad@cshub.local"]]);
+const EMAIL_ALIASES = new Map([
+  ["omelshafiey@gmail.com", "omar_ffouad@cshub.local"],
+  // "Youssef Mohamed Mohamed Badr" in the tracker is Youssef Elbaz on the site.
+  ["albazywsfalbaz522@gmail.com", "youssefelbaz12346789@gmail.com"],
+]);
 // Sheet members that carry no e-mail in the tracker.
 const NAME_ALIASES = new Map([["abdelrahman mohamed talaat", "abdelrahman.talat.98@gmail.com"]]);
 
